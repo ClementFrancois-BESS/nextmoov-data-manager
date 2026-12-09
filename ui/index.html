@@ -176,7 +176,7 @@ pre{background:#0a0c0e;border:1px solid var(--ln);border-radius:10px;padding:14p
    <div class="ph done"><b>Phase 1 · livrée</b><h3>Interface</h3><p>Les six pages et le tableau de bord.</p></div>
    <div class="ph done"><b>Phase 2 · livrée</b><h3>Serveur et base</h3><p>Connexion réservée, base Supabase, CSV bruts conservés, traitement côté serveur.</p></div>
    <div class="ph done"><b>Phase 3 · livrée</b><h3>Règles et doublons</h3><p>Fonctions, catégories, score, doublons : mêmes règles côté serveur et navigateur.</p></div>
-   <div class="ph"><b>Phase 4 · à faire</b><h3>API IA</h3><p>Clé Claude en place côté serveur ; branchement et test sur 100 clubs à venir.</p></div>
+   <div class="ph done"><b>Phase 4 · livrée</b><h3>Enrichissement IA</h3><p>Lecture des pages sources par Claude, avec citation vérifiée et coût suivi. Recherche web pour les contacts sans page : à venir.</p></div>
    <div class="ph done"><b>Phase 5 · livrée</b><h3>Validation</h3><p>Corrections, statuts et fusions enregistrés, avec historique.</p></div>
    <div class="ph part"><b>Phase 6 · partielle</b><h3>Export Nextmoov</h3><p>Fichier CSV téléchargeable. Simulation contre la vraie base Nextmoov à venir.</p></div>
    <div class="ph"><b>Phase 7 · à faire</b><h3>Gros volumes</h3><p>Pagination serveur, traitement différé, tests à 50 000 contacts.</p></div>
@@ -271,9 +271,16 @@ pre{background:#0a0c0e;border:1px solid var(--ln);border-radius:10px;padding:14p
 </style>
 <div class="head">
  <div><h1 id="qTitle">Moteur de qualification</h1><p class="sub">Les règles gratuites trient d'abord tout le fichier. Seuls les contacts incertains partent à l'IA, regroupés par lots dans une même requête.</p></div>
- <span class="demo">IA non connectée : phase 4</span>
+ <span class="demo" id="aiBadge">IA : vérification de la clé…</span>
 </div>
 <div class="stack-y">
+ <div class="card" style="border-color:var(--gd)">
+  <div class="row" style="justify-content:space-between;margin-bottom:10px"><h2>Enrichissement par l'IA</h2><label class="f" style="min-width:240px">Périmètre<select id="aiScope"><option value="">Tous les imports</option></select></label></div>
+  <p class="note" style="margin-bottom:14px">Pour chaque contact à vérifier, l'IA lit la page source indiquée dans le fichier, retrouve la fonction, la catégorie et l'appartenance au football, et cite le passage qui le prouve. Sans citation vérifiée dans la page, rien n'est modifié. Les décisions manuelles ne sont jamais touchées.</p>
+  <div class="chips" id="aiStat" style="margin-bottom:14px"></div>
+  <div class="row"><button class="btn pri" id="aiGo" type="button">Lancer l'enrichissement</button><button class="btn" id="aiPause" type="button" disabled>Pause</button><span class="note" id="aiTxt"></span></div>
+  <div class="bar" style="height:12px;margin-top:12px"><i id="aiBar"></i></div>
+ </div>
  <div class="card"><h2 style="margin-bottom:14px">Qui a vraiment besoin de l'IA</h2><div class="fun" id="qFun"></div></div>
  <div class="g2">
   <div class="card">
@@ -297,11 +304,7 @@ pre{background:#0a0c0e;border:1px solid var(--ln);border-radius:10px;padding:14p
   <div class="card">
    <h2>Estimation</h2>
    <div id="qEst"></div>
-   <div class="row" style="margin-top:18px">
-    <button class="btn pri" type="button" disabled>Lancer l'analyse IA</button>
-    <button class="btn" type="button" disabled>Pause</button>
-    <span class="note">Activé en phase 4, une fois la clé API stockée côté serveur.</span>
-   </div>
+   <div class="row" style="margin-top:18px"><button class="btn" id="cfSave" type="button">Enregistrer modèle et tarifs</button><span class="note">Utilisés pour le calcul du coût réel.</span></div>
   </div>
  </div>
  <div class="card">
@@ -575,6 +578,44 @@ async function load(){
  }catch(e){setSync('Chargement impossible : '+e.message,true);}
 }
 
+/* ---------- Enrichissement IA ---------- */
+let aiRunning=false,aiStop=false,aiCfgLoaded=false;
+const money=(v,cur)=>v==null?'—':Number(v).toLocaleString('fr-FR',{style:'currency',currency:cur||'USD',maximumFractionDigits:v<1?4:2});
+async function aiStatus(){
+ const sel=$('#aiScope');const cur=sel.value;
+ sel.innerHTML='<option value="">Tous les imports</option>'+state.imports.map(i=>'<option value="'+i.id+'"'+(String(i.id)===cur?' selected':'')+'>'+esc(i.file)+'</option>').join('');
+ if(aiRunning) return;
+ try{const d=await apiGet('/api/ai/status'+(sel.value?'?import='+sel.value:''));
+  const s=d.settings||{};
+  if(!aiCfgLoaded){aiCfgLoaded=true;$('#cfModel').value=s.model||'';$('#cfPin').value=s.price_in??'';$('#cfPout').value=s.price_out??'';$('#cfCur').value=s.currency||'USD';rEst();}
+  $('#aiBadge').textContent=d.keyPresent?'IA connectée · '+(s.model||''):'Clé API absente côté serveur';
+  $('#aiBadge').style.color=d.keyPresent?'var(--g)':'var(--rd)';
+  const t=d.totals;
+  $('#aiStat').innerHTML=[[fr(d.pendingContacts),'contacts à enrichir'],[fr(d.pendingPages),'pages à lire'],[fr(t.updated),'contacts déjà enrichis'],[money(t.cost,s.currency),'coût IA total'],[fr(t.input+t.output),'tokens consommés'],[fr(t.errors),'pages illisibles']].map(([b,l])=>'<div><b>'+b+'</b><span>'+l+'</span></div>').join('');
+  $('#aiGo').disabled=!d.keyPresent||!d.pendingPages;
+  if(!d.pendingPages)$('#aiTxt').textContent='Rien à enrichir dans ce périmètre.';
+ }catch(e){$('#aiTxt').textContent='Statut indisponible : '+e.message;}
+}
+async function aiRun(){
+ aiRunning=true;aiStop=false;$('#aiGo').disabled=true;$('#aiPause').disabled=false;$('#aiScope').disabled=true;
+ const imp=$('#aiScope').value?+$('#aiScope').value:null;
+ let total=0,done=0,upd=0,cost=0,tok=0,err=0;const t0=performance.now();
+ try{
+  const st=await apiGet('/api/ai/status'+(imp?'?import='+imp:''));total=st.pendingContacts;const cur=st.settings&&st.settings.currency;
+  while(!aiStop){
+   const r=await api('/api/ai/run',{importId:imp,maxPages:6});
+   done+=r.contacts;upd+=r.updated;cost+=r.cost;tok+=r.input+r.output;err+=r.errors;
+   const el=(performance.now()-t0)/1000,rest=done?el/done*(total-done):0;
+   $('#aiBar').style.width=Math.min(100,done/Math.max(1,total)*100)+'%';
+   $('#aiTxt').innerHTML='<b>'+fr(done)+'</b> / '+fr(total)+' contacts lus · <b class="c-q">'+fr(upd)+' enrichis</b> · '+fr(err)+' pages illisibles · coût '+money(cost,cur)+' · '+fr(tok)+' tokens'+(r.remainingPages?' · environ '+Math.ceil(rest/60)+' min restantes':'');
+   if(!r.remainingPages||!r.pages) break;
+  }
+  toast(aiStop?'Enrichissement en pause':'Enrichissement terminé : '+fr(upd)+' contacts enrichis');
+ }catch(e){$('#aiTxt').innerHTML='<span class="c-r">Arrêt : '+esc(e.message)+'</span> · les résultats déjà obtenus sont enregistrés.';}
+ aiRunning=false;$('#aiPause').disabled=true;$('#aiScope').disabled=false;
+ await load();render();
+}
+
 /* ---------- Navigation ---------- */
 const PAGES=['tableau','import','qualification','enrichissement','contacts','export'];
 function route(){const h=location.hash.slice(1);const p=PAGES.includes(h)?h:'tableau';
@@ -693,7 +734,7 @@ function rQual(){
  const F={},C={},ex={};A.forEach(c=>{F[c.fn]=(F[c.fn]||0)+1;C[c.cat]=(C[c.cat]||0)+1;(ex[c.fn]=ex[c.fn]||new Set()).add(c.fnRaw||'(vide)');});
  $('#qFns').innerHTML='<thead><tr><th>Fonction normalisée</th><th class="num">Contacts</th><th>Libellés reconnus</th></tr></thead><tbody>'+FUNCS.map(f=>'<tr><td>'+esc(f)+'</td><td class="num">'+fr(F[f]||0)+'</td><td class="mu" style="white-space:normal">'+esc([...(ex[f]||[])].slice(0,4).join(' · '))+'</td></tr>').join('')+'</tbody>';
  $('#qCats').innerHTML='<thead><tr><th>Catégorie</th><th class="num">Contacts</th></tr></thead><tbody>'+CATS.map(c=>'<tr><td>'+esc(c)+'</td><td class="num">'+fr(C[c]||0)+'</td></tr>').join('')+'</tbody>';
- rEst();
+ rEst();aiStatus();
  $('#qSchema').textContent=JSON.stringify({id:'NX-48240',fonction_normalisee:'Responsable de catégorie',fonction_justification:'Libellé « Responsable U17 » dans le fichier',categorie:'U17',nom:'Karim',prenom:'Benali',email_type:'aucun',telephone_format:'mobile FR',niveau:'Régional 2',pertinence_nextmoov:'haute',score:72,statut:'qualifié',sources:['fichier importé'],a_rechercher:['email nominatif'],incertitudes:['ordre prénom / nom à confirmer']},null,2)+'\n\n// Valeurs autorisées : nomenclatures ci-dessus. Champ inconnu = null, jamais inventé.';
 }
 function rEst(){
@@ -816,6 +857,7 @@ document.addEventListener('change',ev=>{const t=ev.target;
  else if(t.dataset.xs!==undefined){xcols[+t.dataset.xs][1]=t.value;rExport(true);}
  else if(t.name==='xs'||['xPays','xCat','xClubs','xSep','xQuote'].includes(t.id)){rExport(t.id!=='xPays');}
  else if(t.id.startsWith('cf')){rEst();}
+ else if(t.id==='aiScope'){aiStatus();}
 });
 document.addEventListener('input',ev=>{const t=ev.target;
  if(t.dataset.xh!==undefined){xcols[+t.dataset.xh][0]=t.value;rExport(true);}
@@ -837,6 +879,9 @@ document.addEventListener('click',ev=>{const t=ev.target.closest('button');if(!t
   else if(d.bulk==='del'){ask('Supprimer '+fr(ids.length)+' contact'+(ids.length>1?'s':'')+' ? Les lignes brutes des fichiers importés restent conservées.',()=>{apiDelete([...state.sel]);state.contacts=state.contacts.filter(c=>!state.sel.has(c.id));state.sel.clear();dedupe();render();toast(fr(ids.length)+' supprimé'+(ids.length>1?'s':''));});}
   else{ids.forEach(id=>{const c=byId(id);if(c)setStatus(c,d.bulk,'Validation en masse');});state.sel.clear();render();toast(fr(ids.length)+' contacts mis à jour');}}
  else if(d.reapply){const id=+d.reapply;ask('Réappliquer les règles actuelles à cet import ? Les statuts, validations et fonctions saisis à la main sont conservés.',async()=>{try{setSync('Réapplication des règles…');const r=await api('/api/imports/'+id+'/reapply',{});await load();render();toast(fr(r.updated)+' contacts recalculés');}catch(e){setSync('Échec : '+e.message,true);}});}
+ else if(t.id==='aiGo'){aiRun();}
+ else if(t.id==='aiPause'){aiStop=true;$('#aiPause').disabled=true;$('#aiTxt').innerHTML+=' · pause demandée, fin des pages en cours…';}
+ else if(t.id==='cfSave'){api('/api/settings',{model:$('#cfModel').value,price_in:$('#cfPin').value,price_out:$('#cfPout').value,currency:$('#cfCur').value}).then(()=>{toast('Réglages enregistrés');aiStatus();}).catch(e=>toast('Échec : '+e.message));}
  else if(d.merge){merge(byId(+d.merge));render();toast('Contact existant actualisé, historique conservé');}
  else if(d.keep){const c=byId(+d.keep);c.notDup.push(c.dup);c.hist.push({t:stamp(),f:'Doublon',from:'',to:'distinct confirmé',by:'Manuel'});dedupe();render();}
  else if(d.rejdup){const c=byId(+d.rejdup);setStatus(c,'r','Doublon rejeté');c.notDup.push(c.dup);dedupe();render();}
