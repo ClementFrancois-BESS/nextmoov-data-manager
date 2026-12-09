@@ -613,7 +613,7 @@ function rDash(){
  $('#dHlab').innerHTML=H.map((_,i)=>'<span>'+(i*10)+'</span>').join('');
  const F={};A.forEach(c=>F[c.fn]=(F[c.fn]||0)+1);const fl=Object.entries(F).sort((a,b)=>b[1]-a[1]).slice(0,8);const fm=fl.length?fl[0][1]:1;
  $('#dFns').innerHTML='<div style="display:grid;gap:9px">'+fl.map(([f,v])=>'<div style="display:grid;grid-template-columns:minmax(0,190px) minmax(0,1fr) 40px;gap:10px;align-items:center;font-size:14px"><span>'+esc(f)+'</span><div class="bar" style="height:14px"><i style="width:'+(v/fm*100)+'%;background:'+(KEY.has(f)?'var(--g)':'#4b5560')+'"></i></div><span class="num">'+v+'</span></div>').join('')+'</div><p class="note" style="margin-top:12px">En vert : fonctions utiles au recrutement Nextmoov.</p>';
- $('#dImports').innerHTML='<thead><tr><th>Fichier</th><th>Import</th><th class="num">Lignes</th><th class="num">Qualifiés</th><th class="num">À vérifier</th><th class="num">Rejetés</th><th>Répartition</th><th>Statut</th></tr></thead><tbody>'+state.imports.slice().reverse().map(i=>{const s=stats(A.filter(c=>c.imp===i.id));return '<tr><td>'+esc(i.file)+(i.demo?' <span class="tag">démonstration</span>':'')+'</td><td class="nw">'+fdate(i.date)+'</td><td class="num">'+fr(i.rows)+'</td><td class="num c-q">'+fr(s.q)+'</td><td class="num c-v">'+fr(s.v)+'</td><td class="num c-r">'+fr(s.r)+'</td><td><div class="mini">'+['q','v','r'].map(k=>'<i style="width:'+(s.n?s[k]/s.n*100:0)+'%;background:var(--'+({q:'g',v:'am',r:'rd'})[k]+')"></i>').join('')+'</div></td><td><span class="pill '+(i.status==='En cours'?'st-v':'st-q')+'">'+esc(i.status)+'</span></td></tr>';}).join('')+'</tbody>';
+ $('#dImports').innerHTML='<thead><tr><th>Fichier</th><th>Import</th><th class="num">Lignes</th><th class="num">Qualifiés</th><th class="num">À vérifier</th><th class="num">Rejetés</th><th>Répartition</th><th>Statut</th><th></th></tr></thead><tbody>'+state.imports.slice().reverse().map(i=>{const s=stats(A.filter(c=>c.imp===i.id));return '<tr><td>'+esc(i.file)+(i.demo?' <span class="tag">démonstration</span>':'')+'</td><td class="nw">'+fdate(i.date)+'</td><td class="num">'+fr(i.rows)+'</td><td class="num c-q">'+fr(s.q)+'</td><td class="num c-v">'+fr(s.v)+'</td><td class="num c-r">'+fr(s.r)+'</td><td><div class="mini">'+['q','v','r'].map(k=>'<i style="width:'+(s.n?s[k]/s.n*100:0)+'%;background:var(--'+({q:'g',v:'am',r:'rd'})[k]+')"></i>').join('')+'</div></td><td><span class="pill '+(i.status==='En cours'?'st-v':'st-q')+'">'+esc(i.status)+'</span></td><td><button class="btn sm" data-reapply="'+i.id+'" type="button">Réappliquer les règles</button></td></tr>';}).join('')+'</tbody>';
 }
 
 /* ---------- Import ---------- */
@@ -630,7 +630,7 @@ function parseFile(file){
   let data=res.data;while(data.length&&data[data.length-1].every(v=>!String(v).trim()))data.pop();
   if(!data.length){$('#impStatus').textContent='Fichier vide.';$('#impZone').hidden=true;return;}
   imp.headers=data[0].map(h=>String(h).trim());imp.rows=data.slice(1);imp.delim=res.meta.delimiter;
-  imp.map=autoMap(imp.headers);imp.auto=new Set(Object.keys(imp.map));
+  imp.map=autoMap(imp.headers,imp.rows.slice(0,200));imp.auto=new Set(Object.keys(imp.map));
   flagRows();imp.sel=new Set(imp.rows.map((_,i)=>i).filter(i=>!imp.flags[i].length||imp.flags[i].every(f=>f==='en base')));
   $('#impStatus').textContent='';$('#impZone').hidden=false;$('#impProg').hidden=true;rImport();},
   error:e=>{$('#impStatus').textContent='Lecture impossible : '+e.message;}});
@@ -836,6 +836,7 @@ document.addEventListener('click',ev=>{const t=ev.target.closest('button');if(!t
   if(d.bulk==='none'){state.sel.clear();rContacts();}
   else if(d.bulk==='del'){ask('Supprimer '+fr(ids.length)+' contact'+(ids.length>1?'s':'')+' ? Les lignes brutes des fichiers importés restent conservées.',()=>{apiDelete([...state.sel]);state.contacts=state.contacts.filter(c=>!state.sel.has(c.id));state.sel.clear();dedupe();render();toast(fr(ids.length)+' supprimé'+(ids.length>1?'s':''));});}
   else{ids.forEach(id=>{const c=byId(id);if(c)setStatus(c,d.bulk,'Validation en masse');});state.sel.clear();render();toast(fr(ids.length)+' contacts mis à jour');}}
+ else if(d.reapply){const id=+d.reapply;ask('Réappliquer les règles actuelles à cet import ? Les statuts, validations et fonctions saisis à la main sont conservés.',async()=>{try{setSync('Réapplication des règles…');const r=await api('/api/imports/'+id+'/reapply',{});await load();render();toast(fr(r.updated)+' contacts recalculés');}catch(e){setSync('Échec : '+e.message,true);}});}
  else if(d.merge){merge(byId(+d.merge));render();toast('Contact existant actualisé, historique conservé');}
  else if(d.keep){const c=byId(+d.keep);c.notDup.push(c.dup);c.hist.push({t:stamp(),f:'Doublon',from:'',to:'distinct confirmé',by:'Manuel'});dedupe();render();}
  else if(d.rejdup){const c=byId(+d.rejdup);setStatus(c,'r','Doublon rejeté');c.notDup.push(c.dup);dedupe();render();}

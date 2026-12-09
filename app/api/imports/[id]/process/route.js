@@ -27,7 +27,7 @@ export async function POST(request, { params }) {
   if (!data.length) return fail('fichier vide');
   const headers = data[0].map((h) => String(h).trim());
   const rows = data.slice(1);
-  const map = body.mapping && typeof body.mapping === 'object' ? body.mapping : rules.autoMap(headers);
+  const map = body.mapping && typeof body.mapping === 'object' ? body.mapping : rules.autoMap(headers, rows.slice(0, 200));
   const selected = Array.isArray(body.selected) ? body.selected.filter((i) => Number.isInteger(i) && i >= 0 && i < rows.length) : rows.map((_, i) => i);
 
   await supabase.from('imports').update({ status: 'traitement', rows_total: rows.length, rows_selected: selected.length, rows_processed: 0, rows_error: 0 }).eq('id', id);
