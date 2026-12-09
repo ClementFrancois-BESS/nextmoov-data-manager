@@ -410,7 +410,7 @@ pre{background:#0a0c0e;border:1px solid var(--ln);border-radius:10px;padding:14p
   <label class="f">Catégorie<select id="fCat"></select></label>
   <label class="f">Email<select id="fMail"><option value="">Tous</option><option value="oui">Présent</option><option value="nominatif">Nominatif</option><option value="fonction">De fonction</option><option value="générique">Général du club</option><option value="non rattachée">Non rattaché</option><option value="hors">Hors cible ou hors foot</option><option value="non">Absent</option></select></label>
   <label class="f">Téléphone<select id="fTel"><option value="">Tous</option><option value="oui">Présent</option><option value="non">Absent</option></select></label>
-  <label class="f">Statut<select id="fSt"><option value="">Tous</option><option value="q">Qualifié</option><option value="v">À vérifier</option><option value="r">Rejeté</option><option value="val">Validés manuellement</option></select></label>
+  <label class="f">Statut<select id="fSt"><option value="">Tous</option><option value="q">Qualifié</option><option value="v">À vérifier</option><option value="r">Rejeté</option><option value="val">Validés manuellement</option><option value="ai">Enrichis par l'IA</option><option value="aioff">Écartés par l'IA (hors football)</option></select></label>
   <label class="f">Score minimum : <b id="fMinV" style="color:var(--ink)">0</b><input id="fMin" type="range" min="0" max="100" step="5" value="0"></label>
   <button class="btn" id="fReset" type="button">Réinitialiser</button>
  </div>
@@ -728,8 +728,9 @@ async function processImport(){
 /* ---------- Qualification ---------- */
 function rQual(){
  const A=active(),n=A.length,ai=A.filter(c=>c.needsAI).length,web=A.filter(c=>c.webMail||c.webFn||c.webCat||c.webNone).length;
- $('#qTitle').textContent=pct(n-ai,n)+' % des contacts sont qualifiés sans IA';
- const rows=[['Contacts en base',n,'#4b5560'],['Tranchés par les règles, 0 €',n-ai,'var(--g)'],["À envoyer à l'IA",ai,'var(--am)'],['Recherche web utile'+(state.enrich?'':' (désactivée)'),web,'#7cc4ff']];
+ const byAi=A.filter(c=>c.aiDone).length,rul=n-ai-byAi,left=A.filter(c=>c.aiDone&&c.status==='v'&&!c.manual).length;
+ $('#qTitle').textContent=byAi?pct(rul,n)+' % triés par les règles, '+pct(byAi,n)+' % lus par l\'IA':pct(n-ai,n)+' % des contacts sont qualifiés sans IA';
+ const rows=[['Contacts en base',n,'#4b5560'],['Tranchés par les règles, 0 €',rul,'var(--g)'],["Lus par l'IA",byAi,'#b48cff'],["… restés à vérifier après l'IA",left,'var(--am)'],["En attente de l'IA",ai,'var(--am)'],['Recherche web utile'+(state.enrich?'':' (désactivée)'),web,'#7cc4ff']];
  $('#qFun').innerHTML=rows.map(([l,v,c])=>'<div><span>'+l+'</span><span class="track"><i style="width:'+(n?v/n*100:0)+'%;background:'+c+'"></i></span><b>'+fr(v)+'</b></div>').join('');
  const F={},C={},ex={};A.forEach(c=>{F[c.fn]=(F[c.fn]||0)+1;C[c.cat]=(C[c.cat]||0)+1;(ex[c.fn]=ex[c.fn]||new Set()).add(c.fnRaw||'(vide)');});
  $('#qFns').innerHTML='<thead><tr><th>Fonction normalisée</th><th class="num">Contacts</th><th>Libellés reconnus</th></tr></thead><tbody>'+FUNCS.map(f=>'<tr><td>'+esc(f)+'</td><td class="num">'+fr(F[f]||0)+'</td><td class="mu" style="white-space:normal">'+esc([...(ex[f]||[])].slice(0,4).join(' · '))+'</td></tr>').join('')+'</tbody>';
@@ -757,7 +758,7 @@ function rEnr(){
 
 /* ---------- Contacts ---------- */
 const flt={q:'',pays:'',club:'',fn:'',cat:'',mail:'',tel:'',st:'',min:0};
-function filtered(){const q=strip(flt.q);return active().filter(c=>(!q||strip(c.nom+' '+c.club+' '+c.email+' '+c.fnRaw).includes(q))&&(!flt.pays||c.pays===flt.pays)&&(!flt.club||c.club===flt.club)&&(!flt.fn||c.fn===flt.fn)&&(!flt.cat||c.cat===flt.cat)&&(!flt.mail||(flt.mail==='oui'?!!c.email:flt.mail==='non'?!c.email:flt.mail==='hors'?/hors/.test(c.etype):c.etype===flt.mail))&&(!flt.tel||(flt.tel==='oui'?!!c.phone:!c.phone))&&(!flt.st||(flt.st==='val'?c.validated:c.status===flt.st))&&c.score>=flt.min);}
+function filtered(){const q=strip(flt.q);return active().filter(c=>(!q||strip(c.nom+' '+c.club+' '+c.email+' '+c.fnRaw).includes(q))&&(!flt.pays||c.pays===flt.pays)&&(!flt.club||c.club===flt.club)&&(!flt.fn||c.fn===flt.fn)&&(!flt.cat||c.cat===flt.cat)&&(!flt.mail||(flt.mail==='oui'?!!c.email:flt.mail==='non'?!c.email:flt.mail==='hors'?/hors/.test(c.etype):c.etype===flt.mail))&&(!flt.tel||(flt.tel==='oui'?!!c.phone:!c.phone))&&(!flt.st||(flt.st==='val'?c.validated:flt.st==='ai'?c.aiDone:flt.st==='aioff'?c.aiFootball===false:c.status===flt.st))&&c.score>=flt.min);}
 function opts(sel,list,all,v){sel.innerHTML='<option value="">'+all+'</option>'+list.map(x=>'<option'+(x===v?' selected':'')+'>'+esc(x)+'</option>').join('');}
 function rContacts(){
  const A=active();
