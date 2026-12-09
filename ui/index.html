@@ -1,0 +1,857 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NEXTMOOV Data Manager</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: console d'opérations pour une équipe data
+   IDEA une ligne de tri : les lignes brutes du scraper entrent, sortent triées et prêtes pour Nextmoov
+   PICTURE la grande barre de tri (qualifiés / à vérifier / rejetés) et l'histogramme des scores
+   COLOUR noir NEXTMOOV #070809, panneaux #111316, vert électrique #3dff8b, ambre à vérifier, rouge rejeté
+   TYPE Archivo 800 titres + Inter texte
+   LAYOUT barre latérale + console sur ordinateur ; barre du haut à défilement et panneaux empilés sur téléphone */
+:root{color-scheme:dark;--bg:#070809;--p:#111316;--p2:#181b1f;--ln:#262a30;--ink:#eef2ef;--mu:#9aa49e;--g:#3dff8b;--gd:#1c7445;--am:#ffb547;--rd:#ff6262}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Archivo,Inter,sans-serif;letter-spacing:-.02em;line-height:1.08;margin:0;font-weight:800}
+h1{font-size:clamp(28px,3.4vw,42px);text-wrap:balance}
+h2{font-size:21px;font-weight:600}
+h3{font-size:16px;font-weight:600;font-family:Inter,sans-serif;letter-spacing:0}
+p{margin:0}
+[hidden]{display:none!important}
+.mu{color:var(--mu)}
+.nw{white-space:nowrap}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.app{display:grid;grid-template-columns:236px minmax(0,1fr);min-height:100%}
+.side{position:sticky;top:0;height:100vh;background:#040505;border-right:1px solid var(--ln);padding:20px 14px;display:flex;flex-direction:column;gap:18px}
+.logo{display:flex;align-items:center;gap:10px;padding:0 6px;text-decoration:none;color:var(--ink)}
+.logo b{font:800 19px/1 Archivo,sans-serif;letter-spacing:.01em}
+.logo small{display:block;color:var(--g);font:600 12px/1.2 Inter,sans-serif;margin-top:3px}
+.nav{display:flex;flex-direction:column;gap:2px}
+.nav a{display:flex;align-items:center;gap:11px;min-height:44px;padding:0 12px;border-radius:9px;color:var(--mu);text-decoration:none;font-weight:500;font-size:15px}
+.nav a svg{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8}
+.nav a:hover{color:var(--ink);background:#101215}
+.nav a.on{color:#04120a;background:var(--g)}
+.nav a:focus-visible{outline:2px solid var(--g);outline-offset:2px}
+.sess{margin-top:auto;font-size:13px;color:var(--mu);border-top:1px solid var(--ln);padding:14px 6px 0;display:grid;gap:6px}
+.sess i{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--am);margin-right:6px}
+main{padding:26px max(3vw,16px) 72px;max-width:1320px;width:100%}
+@media(max-width:900px){
+.app{grid-template-columns:minmax(0,1fr)}
+.side{position:sticky;height:auto;flex-direction:row;align-items:center;padding:10px 12px;gap:10px;z-index:20;border-right:0;border-bottom:1px solid var(--ln)}
+.logo small{display:none}
+.nav{flex-direction:row;overflow-x:auto;scrollbar-width:none}
+.nav a{flex:none;padding:0 10px;font-size:14px}
+.nav a span{display:none}
+.nav a.on span{display:inline}
+.sess{display:none}
+}
+@media(max-width:600px){.logo div{display:none}.chips{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.pg[hidden]{display:none}
+.head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px 24px;margin-bottom:20px}
+.head .sub{margin-top:8px;color:var(--mu);max-width:70ch}
+.demo{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--am);border:1px solid #4d3b17;background:#1b1408;padding:5px 11px;border-radius:999px}
+.card{background:var(--p);border:1px solid var(--ln);border-radius:14px;padding:18px}
+.card>h2,.card>h3{margin-bottom:12px}
+.stack-y{display:grid;gap:16px}
+.g2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,430px),1fr));gap:16px}
+.g3{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px}
+.kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:1px;background:var(--ln);border:1px solid var(--ln);border-radius:14px;overflow:hidden}
+.kpi{background:var(--p);padding:14px 16px}
+.kpi b{display:block;font:800 clamp(22px,2.4vw,30px)/1.1 Archivo,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.kpi span{font-size:13px;color:var(--mu)}
+.kpi em{display:block;font-style:normal;font-size:12.5px;color:var(--mu);margin-top:2px}
+.c-q{color:var(--g)}.c-v{color:var(--am)}.c-r{color:var(--rd)}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;color:var(--mu);font-weight:500;font-size:13px;padding:9px 10px;border-bottom:1px solid var(--ln);white-space:nowrap;background:var(--p)}
+td{padding:9px 10px;border-bottom:1px solid #1d2025;vertical-align:top}
+tr:hover td{background:#14171a}
+.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.pill{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12.5px;font-weight:600;white-space:nowrap}
+.st-q{background:#0e3220;color:var(--g)}.st-v{background:#382809;color:var(--am)}.st-r{background:#3a1515;color:var(--rd)}.st-n{background:#1e2227;color:var(--mu)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 16px;border-radius:9px;border:1px solid #30353c;background:var(--p2);color:var(--ink);font:600 14px Inter,sans-serif;cursor:pointer;white-space:nowrap}
+.btn:hover{border-color:#4a525b}
+.btn.pri{background:var(--g);border-color:var(--g);color:#04120a}
+.btn.dng{color:var(--rd)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.sm{min-height:36px;padding:0 12px;font-size:13px}
+.btn:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,.lnk:focus-visible{outline:2px solid var(--g);outline-offset:2px}
+input,select,textarea{font:16px Inter,sans-serif;background:#0a0c0e;color:var(--ink);border:1px solid #343a42;border-radius:9px;padding:8px 10px;min-height:44px;max-width:100%}
+input[type=checkbox],input[type=radio]{min-height:0;width:18px;height:18px;accent-color:var(--g);vertical-align:middle}
+input[type=range]{accent-color:var(--g);padding:0;border:0;background:none}
+label.f{display:grid;gap:5px;font-size:13px;color:var(--mu)}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.lnk{background:none;border:0;padding:0;color:var(--ink);font:inherit;font-weight:600;cursor:pointer;text-align:left;text-decoration:underline;text-decoration-color:#3c444c;text-underline-offset:3px}
+.lnk:hover{text-decoration-color:var(--g)}
+.note{font-size:13px;color:var(--mu)}
+.bar{height:10px;background:#1e2227;border-radius:99px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--g);width:0;transition:width .25s}
+pre{background:#0a0c0e;border:1px solid var(--ln);border-radius:10px;padding:14px;font-size:13px;overflow-x:auto;margin:0;color:#cfe9d9}
+</style>
+
+<div class="app">
+<aside class="side">
+ <a class="logo" href="#tableau" aria-label="NEXTMOOV Data Manager">
+  <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><path d="M3 5h8l9 10-9 10H3l9-10z" fill="#3dff8b"/><path d="M13 5h6l9 10-9 10h-6l9-10z" fill="#3dff8b" opacity=".45"/></svg>
+  <div><b>NEXTMOOV</b><small>Data Manager</small></div>
+ </a>
+ <nav class="nav" id="nav">
+  <a href="#tableau" data-p="tableau"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg><span>Tableau de bord</span></a>
+  <a href="#import" data-p="import"><svg viewBox="0 0 24 24"><path d="M12 15V3m0 0L7 8m5-5 5 5"/><path d="M4 14v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/></svg><span>Import CSV</span></a>
+  <a href="#qualification" data-p="qualification"><svg viewBox="0 0 24 24"><path d="M12 3l2.2 5.8L20 11l-5.8 2.2L12 19l-2.2-5.8L4 11l5.8-2.2z"/></svg><span>Qualification IA</span></a>
+  <a href="#enrichissement" data-p="enrichissement"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><span>Enrichissement</span></a>
+  <a href="#contacts" data-p="contacts"><svg viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></svg><span>Contacts</span></a>
+  <a href="#export" data-p="export"><svg viewBox="0 0 24 24"><path d="M12 3v12m0 0-5-5m5 5 5-5"/><path d="M4 14v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/></svg><span>Export CSV</span></a>
+ </nav>
+ <div class="sess">
+  <div><i style="background:var(--g)"></i>Connecté : __USER_EMAIL__</div>
+  <div id="sync">Base synchronisée</div>
+  <form method="post" action="/auth/signout"><button class="btn sm" type="submit">Déconnexion</button></form>
+ </div>
+</aside>
+
+<main>
+
+<!-- ================= TABLEAU DE BORD ================= -->
+<section class="pg" id="pg-tableau">
+<style>
+.pipe{display:flex;height:76px;border-radius:12px;overflow:hidden;background:#1a1d21}
+.pipe div{display:flex;flex-direction:column;justify-content:center;padding:0 14px;color:#04120a;white-space:nowrap;overflow:hidden;transition:flex-basis .4s}
+.pipe b{font:800 24px/1 Archivo,sans-serif}
+.pipe span{font-size:13px;font-weight:600}
+.pq{background:var(--g)}.pv{background:var(--am)}.pr{background:var(--rd)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 22px;margin-top:10px;font-size:14px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:7px}
+.hist{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:6px;align-items:end;height:190px;padding-top:22px}
+.hist div{position:relative;border-radius:5px 5px 0 0;min-height:2px}
+.hist div b{position:absolute;top:-20px;left:0;right:0;text-align:center;font-size:12.5px;font-weight:600;color:var(--ink)}
+.hlab{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:6px;font-size:12px;color:var(--mu);text-align:center;margin-top:6px}
+.mini{display:flex;height:10px;border-radius:99px;overflow:hidden;width:120px;background:#1e2227}
+.phases{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:10px}
+.ph{border:1px solid var(--ln);border-radius:12px;padding:12px 14px;background:#0c0e10}
+.ph b{display:block;font-size:13px;color:var(--mu);font-weight:600}
+.ph h3{margin:4px 0 6px}
+.ph p{font-size:13px;color:var(--mu)}
+.ph.done{border-color:var(--gd)}
+.ph.done b{color:var(--g)}
+.ph.part b{color:var(--am)}
+
+@media(max-width:600px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.hist{height:150px}.hlab span:nth-child(even){visibility:hidden}.pipe{height:64px}.pipe b{font-size:19px}}
+</style>
+<div class="head">
+ <div>
+  <h1 id="dTitle">Tableau de bord</h1>
+  <p class="sub" id="dSub"></p>
+ </div>
+ <span id="dDemo" hidden></span>
+</div>
+<div class="stack-y">
+ <div class="card">
+  <div class="row" style="justify-content:space-between;margin-bottom:12px"><h2>Tri de la base</h2><span class="note" id="dPipeNote"></span></div>
+  <div class="pipe" id="dPipe"></div>
+  <div class="legend" id="dLegend"></div>
+ </div>
+ <div class="kpis" id="dKpis"></div>
+ <div class="g2">
+  <div class="card"><h2>Répartition des scores de fiabilité</h2><div class="hist" id="dHist"></div><div class="hlab" id="dHlab"></div><p class="note" style="margin-top:10px">Score de 0 à 100 : 90+ très fiable, 70–89 probablement fiable, 40–69 à vérifier, moins de 40 peu fiable.</p></div>
+  <div class="card"><h2>Fonctions normalisées</h2><div id="dFns"></div></div>
+ </div>
+ <div class="card">
+  <h2>Derniers imports CSV</h2>
+  <div class="scroll"><table id="dImports"></table></div>
+ </div>
+ <div class="card">
+  <h2>Avancement du projet</h2>
+  <p class="note" style="margin:-4px 0 14px">Ce qui fonctionne vraiment dans cette version, et ce qui attend le serveur ou l'IA.</p>
+  <div class="phases">
+   <div class="ph done"><b>Phase 1 · livrée</b><h3>Interface</h3><p>Les six pages et le tableau de bord.</p></div>
+   <div class="ph done"><b>Phase 2 · livrée</b><h3>Serveur et base</h3><p>Connexion réservée, base Supabase, CSV bruts conservés, traitement côté serveur.</p></div>
+   <div class="ph done"><b>Phase 3 · livrée</b><h3>Règles et doublons</h3><p>Fonctions, catégories, score, doublons : mêmes règles côté serveur et navigateur.</p></div>
+   <div class="ph"><b>Phase 4 · à faire</b><h3>API IA</h3><p>Clé Claude en place côté serveur ; branchement et test sur 100 clubs à venir.</p></div>
+   <div class="ph done"><b>Phase 5 · livrée</b><h3>Validation</h3><p>Corrections, statuts et fusions enregistrés, avec historique.</p></div>
+   <div class="ph part"><b>Phase 6 · partielle</b><h3>Export Nextmoov</h3><p>Fichier CSV téléchargeable. Simulation contre la vraie base Nextmoov à venir.</p></div>
+   <div class="ph"><b>Phase 7 · à faire</b><h3>Gros volumes</h3><p>Pagination serveur, traitement différé, tests à 50 000 contacts.</p></div>
+  </div>
+ </div>
+</div>
+</section>
+
+<!-- ================= IMPORT ================= -->
+<section class="pg" id="pg-import" hidden>
+<style>
+.drop{display:grid;place-items:center;gap:10px;text-align:center;border:1.5px dashed #33503f;border-radius:16px;padding:34px 18px;background:#0a110d;cursor:pointer}
+.drop.over{border-color:var(--g);background:#0d1b13}
+.drop svg{width:44px;height:44px;stroke:var(--g);fill:none;stroke-width:1.6}
+.drop b{font:600 18px Archivo,sans-serif}
+.files{display:flex;flex-wrap:wrap;gap:8px}
+.chips{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--ln);border:1px solid var(--ln);border-radius:12px;overflow:hidden}
+.chips div{background:var(--p);padding:10px 14px}
+.chips b{display:block;font:800 20px/1.15 Archivo,sans-serif;white-space:nowrap;font-variant-numeric:tabular-nums}
+.chips span{font-size:12.5px;color:var(--mu)}
+.map{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr));gap:10px}
+.map label{display:grid;gap:4px;font-size:13px;color:var(--mu)}
+.map em{font-style:normal;color:var(--g);font-size:12px}
+.prev td{max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.prev tr.bad td{color:#7c8580}
+.prev .nx{background:#0c1510}
+.prog{display:grid;gap:10px}
+.prog .bar{height:14px}
+</style>
+<div class="head">
+ <div><h1>Importer un fichier du scraper</h1><p class="sub">Déposez un ou plusieurs CSV : l'outil les lit, détecte les colonnes et signale les lignes vides, mal formées ou déjà connues avant tout traitement.</p></div>
+</div>
+<div class="stack-y">
+ <label class="drop" id="drop" for="fileIn">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4m0 0L7.5 8.5M12 4l4.5 4.5"/><path d="M4 14v4.5A2.5 2.5 0 0 0 6.5 21h11a2.5 2.5 0 0 0 2.5-2.5V14"/></svg>
+  <b>Glissez vos fichiers CSV ici</b>
+  <span class="mu">ou cliquez pour les choisir. Format attendu : Référence, Club, Pays, Fonction, Nom, Contact, Niveau, Source, Avis, Valider. D'autres formats passent par la correspondance des colonnes.</span>
+  <input type="file" id="fileIn" accept=".csv,text/csv" multiple hidden>
+ </label>
+ <div class="row">
+  <label class="row note" for="encSel">Encodage <select id="encSel"><option value="UTF-8">UTF-8</option><option value="windows-1252">Windows-1252 (Excel ancien)</option></select></label>
+  <span class="note">La prévisualisation se fait dans le navigateur. Au traitement, le fichier brut est conservé tel quel dans le stockage sécurisé, puis traité côté serveur.</span>
+ </div>
+ <div class="files" id="files"></div>
+ <p class="note" id="impStatus"></p>
+ <div id="impZone" hidden class="stack-y">
+  <div class="chips" id="impChips"></div>
+  <div class="card">
+   <div class="row" style="justify-content:space-between;margin-bottom:12px"><h2>Correspondance des colonnes</h2><span class="note">« auto » = détectée à partir de l'en-tête</span></div>
+   <div class="map" id="impMap"></div>
+  </div>
+  <div class="card">
+   <div class="row" style="justify-content:space-between;margin-bottom:12px">
+    <h2>Prévisualisation</h2>
+    <div class="row">
+     <button class="btn sm" id="selAll" type="button">Tout sélectionner</button>
+     <button class="btn sm" id="selClean" type="button">Retirer vides, erreurs et doublons</button>
+    </div>
+   </div>
+   <p class="note" style="margin-bottom:10px">Les 3 colonnes vertes montrent le résultat des règles de normalisation, calculé en direct. 150 premières lignes affichées.</p>
+   <div class="scroll"><table class="prev" id="impPrev"></table></div>
+  </div>
+  <div class="card">
+   <div class="row" style="justify-content:space-between">
+    <div><h2 id="impGoTitle">Traiter la sélection</h2><p class="note" style="margin-top:4px">Applique les règles gratuites (fonction, catégorie, coordonnées, score, doublons). Aucun appel IA.</p></div>
+    <button class="btn pri" id="impGo" type="button">Traiter</button>
+   </div>
+   <div class="prog" id="impProg" hidden style="margin-top:16px">
+    <div class="bar"><i id="impBar"></i></div>
+    <div class="row note" id="impProgTxt"></div>
+   </div>
+  </div>
+ </div>
+</div>
+</section>
+
+<!-- ================= QUALIFICATION ================= -->
+<section class="pg" id="pg-qualification" hidden>
+<style>
+.fun{display:grid;gap:10px}
+.fun div{display:grid;grid-template-columns:minmax(0,220px) minmax(0,1fr) auto;gap:14px;align-items:center}
+.fun .track{height:30px;background:#1a1d21;border-radius:7px;overflow:hidden}
+.fun .track i{display:block;height:100%;border-radius:7px}
+.fun b{font:800 20px Archivo,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.bands{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.bands div{border-radius:10px;padding:10px 12px;color:#04120a}
+.bands b{display:block;font:800 18px Archivo,sans-serif}
+.bands span{font-size:13px;font-weight:500}
+.est{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:10px}
+.big{font:800 clamp(30px,4vw,46px)/1 Archivo,sans-serif;color:var(--g);font-variant-numeric:tabular-nums}
+@media(max-width:600px){.fun div{grid-template-columns:minmax(0,1fr) auto}.fun .track{grid-column:1/-1;order:3}.bands{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+<div class="head">
+ <div><h1 id="qTitle">Moteur de qualification</h1><p class="sub">Les règles gratuites trient d'abord tout le fichier. Seuls les contacts incertains partent à l'IA, regroupés par lots dans une même requête.</p></div>
+ <span class="demo">IA non connectée : phase 4</span>
+</div>
+<div class="stack-y">
+ <div class="card"><h2 style="margin-bottom:14px">Qui a vraiment besoin de l'IA</h2><div class="fun" id="qFun"></div></div>
+ <div class="g2">
+  <div class="card">
+   <h2>Coût estimé avant lancement</h2>
+   <p class="note" style="margin:-4px 0 14px">Aucun prix ni modèle n'est inscrit dans le code : saisissez ceux que vous avez vérifiés sur la page tarifs du fournisseur.</p>
+   <div class="g2" style="gap:10px">
+    <label class="f">Fournisseur<select id="cfProv"><option>Anthropic</option><option>OpenAI</option><option>Mistral</option><option>Google</option><option>Autre</option></select></label>
+    <label class="f">Identifiant du modèle<input id="cfModel" placeholder="à copier depuis la doc du fournisseur"></label>
+    <label class="f">Prix entrée, par million de tokens<input id="cfPin" type="number" min="0" step="0.01" inputmode="decimal" placeholder="non renseigné"></label>
+    <label class="f">Prix sortie, par million de tokens<input id="cfPout" type="number" min="0" step="0.01" inputmode="decimal" placeholder="non renseigné"></label>
+    <label class="f">Devise<select id="cfCur"><option value="USD">USD</option><option value="EUR">EUR</option></select></label>
+    <label class="f">Contacts par requête<input id="cfPer" type="number" min="1" max="200" value="25"></label>
+    <label class="f">Tokens d'instructions par requête<input id="cfInstr" type="number" min="0" value="700"></label>
+    <label class="f">Tokens entrée par contact<input id="cfCin" type="number" min="0" value="120"></label>
+    <label class="f">Tokens sortie par contact<input id="cfCout" type="number" min="0" value="90"></label>
+    <label class="f">Remise traitement différé (Batch), %<input id="cfDisc" type="number" min="0" max="100" placeholder="selon fournisseur"></label>
+   </div>
+   <label class="row" style="margin-top:12px;font-size:14px"><input type="checkbox" id="cfBatch"> Utiliser le traitement différé (Batch API) si le fournisseur le propose</label>
+   <p class="note" style="margin-top:8px">Les volumes de tokens par contact sont des hypothèses de départ, à remplacer par la mesure réelle après un premier lot test.</p>
+  </div>
+  <div class="card">
+   <h2>Estimation</h2>
+   <div id="qEst"></div>
+   <div class="row" style="margin-top:18px">
+    <button class="btn pri" type="button" disabled>Lancer l'analyse IA</button>
+    <button class="btn" type="button" disabled>Pause</button>
+    <span class="note">Activé en phase 4, une fois la clé API stockée côté serveur.</span>
+   </div>
+  </div>
+ </div>
+ <div class="card">
+  <h2>Échelle du score de fiabilité</h2>
+  <div class="bands" style="margin-top:4px">
+   <div style="background:var(--g)"><b>90–100</b><span>Très fiable</span></div>
+   <div style="background:#9be8b6"><b>70–89</b><span>Probablement fiable</span></div>
+   <div style="background:var(--am)"><b>40–69</b><span>À vérifier</span></div>
+   <div style="background:var(--rd)"><b>0–39</b><span>Peu fiable</span></div>
+  </div>
+  <p class="note" style="margin-top:10px">Statut proposé : 70+ qualifié, 40–69 à vérifier, moins de 40 rejeté. Chaque point du score est justifié dans la fiche du contact. Les formats d'email et de téléphone sont contrôlés, jamais testés : aucun appel ni envoi n'est fait.</p>
+ </div>
+ <div class="g2">
+  <div class="card"><h2>Nomenclature des fonctions</h2><div class="scroll"><table id="qFns"></table></div></div>
+  <div class="card"><h2>Catégories d'équipe</h2><div class="scroll"><table id="qCats"></table></div><p class="note" style="margin-top:10px">Sous U14 (U13 à U6, alevín, benjamín, foot à 7 ou 8) : École de foot. Sans indice dans le libellé, l'outil lit l'URL source (page /u15/, /seniors-f…), sauf les pages de match qui citent deux équipes.</p></div>
+ </div>
+ <div class="card">
+  <h2>Réponse attendue de l'IA, par contact</h2>
+  <p class="note" style="margin:-4px 0 12px">Un lot de contacts part dans une seule requête ; l'IA rend un objet par contact, validé avant enregistrement. Toute valeur hors nomenclature est refusée.</p>
+<pre id="qSchema"></pre>
+ </div>
+</div>
+</section>
+
+<!-- ================= ENRICHISSEMENT ================= -->
+<section class="pg" id="pg-enrichissement" hidden>
+<style>
+.sw{position:relative;display:inline-flex;align-items:center;gap:12px;cursor:pointer;font-weight:600}
+.sw input{position:absolute;opacity:0;width:1px;height:1px}
+.sw i{width:52px;height:30px;border-radius:99px;background:#2a2f35;position:relative;transition:background .2s;flex:none}
+.sw i::after{content:"";position:absolute;top:4px;left:4px;width:22px;height:22px;border-radius:50%;background:#cfd6d1;transition:transform .2s}
+.sw input:checked+i{background:var(--g)}
+.sw input:checked+i::after{transform:translateX(22px);background:#04120a}
+.sw input:focus-visible+i{outline:2px solid var(--g);outline-offset:3px}
+.cand{display:grid;gap:12px}
+.cand div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px}
+.cand .bar{grid-column:1/-1}
+.order{counter-reset:o;display:grid;gap:8px;margin:0;padding:0;list-style:none}
+.order li{display:grid;grid-template-columns:34px minmax(0,1fr);gap:10px;align-items:start}
+.order li::before{counter-increment:o;content:counter(o);display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--p2);border:1px solid var(--ln);font-weight:700;font-size:14px}
+</style>
+<div class="head">
+ <div><h1 id="eTitle">Recherche et enrichissement</h1><p class="sub">La recherche internet ne vise que les données manquantes ou incertaines. Les informations déjà présentes dans le CSV restent prioritaires, et chaque source trouvée est conservée.</p></div>
+ <label class="sw"><input type="checkbox" id="enrSw"><i></i><span id="enrLbl">Recherche désactivée</span></label>
+</div>
+<div class="g2">
+ <div class="card"><h2>Contacts candidats</h2><p class="note" style="margin:-4px 0 14px" id="eNote"></p><div class="cand" id="eCand"></div></div>
+ <div class="card">
+  <h2>Ordre de recherche</h2>
+  <ol class="order" style="margin-top:4px">
+   <li><span><b>Le CSV importé</b><br><span class="note">Aucune recherche si l'information y est déjà, avec un score suffisant.</span></span></li>
+   <li><span><b>La base centrale</b><br><span class="note">Un contact déjà qualifié lors d'un import précédent n'est pas recherché de nouveau.</span></span></li>
+   <li><span><b>Le site officiel du club</b><br><span class="note">Organigramme, page staff, mentions de contact.</span></span></li>
+   <li><span><b>Fédération, ligue, district</b><br><span class="note">Annuaires officiels des clubs et des éducateurs.</span></span></li>
+   <li><span><b>Recherche web générale</b><br><span class="note">En dernier recours, avec source obligatoire. Sans source, rien n'est modifié.</span></span></li>
+  </ol>
+ </div>
+ <div class="card">
+  <h2>Règles fixes</h2>
+  <ul style="margin:0;padding-left:20px;display:grid;gap:6px">
+   <li>Une recherche par contact au plus, et seulement pour les champs listés à gauche.</li>
+   <li>Une information introuvable reste vide et le contact reste « à vérifier ».</li>
+   <li>Chaque champ enrichi garde son URL source et sa date.</li>
+   <li>La vérification qu'un email « correspond au club » compare le domaine avec le site du club ; elle ne prouve pas que l'adresse fonctionne.</li>
+  </ul>
+ </div>
+ <div class="card">
+  <h2>Lancement</h2>
+  <p class="note" style="margin-bottom:14px">La recherche internet passe par l'outil de recherche du fournisseur IA ou par une API de recherche dédiée, côté serveur. Son coût s'ajoute à l'estimation de la page qualification.</p>
+  <div class="row"><button class="btn pri" type="button" disabled>Lancer l'enrichissement</button><span class="note">Phase 4</span></div>
+ </div>
+</div>
+</section>
+
+<!-- ================= CONTACTS ================= -->
+<section class="pg" id="pg-contacts" hidden>
+<style>
+.filters{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;align-items:end}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--ln);margin:18px 0 12px;overflow-x:auto}
+.tabs button{background:none;border:0;border-bottom:2px solid transparent;color:var(--mu);font:600 15px Inter,sans-serif;padding:10px 14px;min-height:44px;cursor:pointer;white-space:nowrap}
+.tabs button.on{color:var(--ink);border-color:var(--g)}
+.bulk{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px;background:#0c1510;border:1px solid var(--gd);border-radius:12px;margin-bottom:10px}
+.ct td{white-space:nowrap}
+.ct td.w{white-space:normal;min-width:140px}
+.sc{display:inline-grid;place-items:center;min-width:38px;height:26px;border-radius:7px;font-weight:700;font-size:13px;font-variant-numeric:tabular-nums}
+.tag{font-size:11.5px;color:var(--mu);display:block}
+.pager{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-top:12px}
+.dp{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:12px;margin-bottom:14px;border:1px solid var(--ln);border-radius:14px;padding:14px;background:var(--p)}
+.dp table td:first-child{color:var(--mu);width:38%}
+.dp .diff{color:var(--am);font-weight:600}
+.dpa{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+</style>
+<div class="head">
+ <div><h1 id="cTitle">Contacts</h1><p class="sub">Filtrez, corrigez, validez. Chaque modification est tracée dans l'historique du contact.</p></div>
+ <span class="demo" id="cDemo" hidden></span>
+</div>
+<div class="card">
+ <div class="filters">
+  <label class="f">Recherche<input id="fQ" placeholder="nom, club, email"></label>
+  <label class="f">Pays<select id="fPays"></select></label>
+  <label class="f">Club<select id="fClub"></select></label>
+  <label class="f">Fonction<select id="fFn"></select></label>
+  <label class="f">Catégorie<select id="fCat"></select></label>
+  <label class="f">Email<select id="fMail"><option value="">Tous</option><option value="oui">Présent</option><option value="nominatif">Nominatif</option><option value="fonction">De fonction</option><option value="générique">Général du club</option><option value="non rattachée">Non rattaché</option><option value="hors">Hors cible ou hors foot</option><option value="non">Absent</option></select></label>
+  <label class="f">Téléphone<select id="fTel"><option value="">Tous</option><option value="oui">Présent</option><option value="non">Absent</option></select></label>
+  <label class="f">Statut<select id="fSt"><option value="">Tous</option><option value="q">Qualifié</option><option value="v">À vérifier</option><option value="r">Rejeté</option><option value="val">Validés manuellement</option></select></label>
+  <label class="f">Score minimum : <b id="fMinV" style="color:var(--ink)">0</b><input id="fMin" type="range" min="0" max="100" step="5" value="0"></label>
+  <button class="btn" id="fReset" type="button">Réinitialiser</button>
+ </div>
+</div>
+<div class="tabs" role="tablist"><button type="button" class="on" data-tab="list" id="tabList">Tous les contacts</button><button type="button" data-tab="dup" id="tabDup">Doublons</button></div>
+<div id="cList">
+ <div class="bulk" id="bulk" hidden>
+  <b id="bulkN"></b>
+  <button class="btn sm" data-bulk="q" type="button">Qualifier</button>
+  <button class="btn sm" data-bulk="v" type="button">À vérifier</button>
+  <button class="btn sm" data-bulk="r" type="button">Rejeter</button>
+  <button class="btn sm" data-bulk="val" type="button">Valider</button>
+  <button class="btn sm dng" data-bulk="del" type="button">Supprimer</button>
+  <button class="btn sm" data-bulk="none" type="button">Désélectionner</button>
+ </div>
+ <div class="scroll"><table class="ct" id="cTable"></table></div>
+ <div class="pager" id="cPager"></div>
+</div>
+<div id="cDup" hidden></div>
+</section>
+
+<!-- ================= EXPORT ================= -->
+<section class="pg" id="pg-export" hidden>
+<style>
+.cols{display:grid;gap:8px}
+.cols div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto auto auto;gap:8px;align-items:center}
+.cols .btn{min-height:40px;padding:0 10px}
+.sim{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:1px;background:var(--ln);border:1px solid var(--ln);border-radius:12px;overflow:hidden}
+.sim div{background:var(--p);padding:12px 14px}
+.sim b{display:block;font:800 26px/1.1 Archivo,sans-serif;font-variant-numeric:tabular-nums}
+.sim span{font-size:13px;color:var(--mu)}
+textarea.out{width:100%;min-height:220px;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;white-space:pre;color:#cfe9d9}
+.radios{display:grid;gap:8px}
+.radios label{display:flex;gap:10px;align-items:center;font-size:15px}
+@media(max-width:600px){.cols div{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.cols div .btn{grid-row:2}}
+</style>
+<div class="head">
+ <div><h1 id="xTitle">Export vers Nextmoov</h1><p class="sub">Les références existantes sont conservées pour que Nextmoov actualise les contacts au lieu de les dupliquer. Simulez l'import avant de générer le fichier.</p></div>
+</div>
+<div class="g2">
+ <div class="card stack-y">
+  <h2>Contacts à exporter</h2>
+  <div class="radios" id="xScope">
+   <label><input type="radio" name="xs" value="q" checked> Tous les contacts qualifiés</label>
+   <label><input type="radio" name="xs" value="val"> Uniquement les contacts validés manuellement</label>
+   <label><input type="radio" name="xs" value="v"> Les contacts à vérifier</label>
+   <label><input type="radio" name="xs" value="all"> Qualifiés et à vérifier</label>
+  </div>
+  <div class="g2" style="gap:10px">
+   <label class="f">Pays<select id="xPays"></select></label>
+   <label class="f">Catégorie<select id="xCat"></select></label>
+  </div>
+  <label class="f">Clubs (Ctrl ou Cmd pour plusieurs ; aucun = tous)<select id="xClubs" multiple size="6" style="min-height:150px"></select></label>
+ </div>
+ <div class="card stack-y">
+  <div class="row" style="justify-content:space-between"><h2>Format de sortie</h2><button class="btn sm" id="xReset" type="button">Format Nextmoov actuel</button></div>
+  <div class="row"><label class="f" style="flex:1">Séparateur<select id="xSep"><option value=";">Point-virgule (Excel FR)</option><option value=",">Virgule</option></select></label><label class="row" style="font-size:14px"><input type="checkbox" id="xQuote" checked> Guillemets sur chaque cellule (comme le scraper)</label></div>
+  <div class="cols" id="xCols"></div>
+  <button class="btn" id="xAdd" type="button">Ajouter une colonne</button>
+  <p class="note">À caler exactement sur le modèle d'import du panel admin Nextmoov dès que vous me le transmettez.</p>
+ </div>
+</div>
+<div class="card stack-y" style="margin-top:16px">
+ <h2>Simulation d'import</h2>
+ <div class="sim" id="xSim"></div>
+ <p class="note" id="xSimNote"></p>
+</div>
+<div class="card stack-y" style="margin-top:16px">
+ <div class="row" style="justify-content:space-between"><h2>Fichier généré</h2><div class="row"><button class="btn pri" id="xDl" type="button">Télécharger le CSV</button><button class="btn" id="xCopy" type="button">Copier</button></div></div>
+ <textarea class="out" id="xOut" readonly aria-label="Aperçu du CSV"></textarea>
+ <p class="note" id="xOutNote"></p>
+</div>
+</section>
+
+</main>
+</div>
+
+<style>
+.scrim{position:fixed;inset:0;background:#000b;z-index:40;display:none}
+.scrim.on{display:block}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(580px,100%);background:var(--p);border-left:1px solid var(--ln);z-index:41;transform:translateX(105%);transition:transform .22s;overflow-y:auto;padding:20px max(16px,3vw) 40px}
+.drawer.open{transform:none}
+.drawer h2{font-size:24px}
+.why{list-style:none;margin:0;padding:0;display:grid;gap:6px;font-size:14px}
+.why li{display:grid;grid-template-columns:22px minmax(0,1fr);gap:6px}
+.why i{font-style:normal;font-weight:800;text-align:center}
+.kv td:first-child{color:var(--mu);width:40%}
+.modal{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(440px,calc(100% - 32px));background:var(--p2);border:1px solid #3a4048;border-radius:16px;padding:22px;z-index:51;display:none}
+.modal.on{display:block}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--g);color:#04120a;font-weight:600;padding:10px 18px;border-radius:10px;z-index:60;display:none;max-width:calc(100% - 32px)}
+</style>
+<div class="scrim" id="scrim"></div>
+<aside class="drawer" id="drawer" aria-label="Fiche contact"></aside>
+<div class="modal" id="modal" role="dialog" aria-modal="true"><p id="modalTxt" style="margin-bottom:18px"></p><div class="row" style="justify-content:flex-end"><button class="btn" id="modalNo" type="button">Annuler</button><button class="btn pri" id="modalYes" type="button">Confirmer</button></div></div>
+<div class="toast" id="toast" role="status"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<script src="/rules.js"></script>
+<script>
+{
+const $=(s,r=document)=>r.querySelector(s);
+const $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const strip=s=>String(s??'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/\s+/g,' ').trim();
+const fr=n=>Number(n||0).toLocaleString('fr-FR');
+const pct=(a,b)=>b?Math.round(a/b*100):0;
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');};
+const stamp=()=>{const d=new Date();return today()+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');};
+const fdate=s=>{const [y,m,d]=s.split('-');return d+'/'+m+'/'+y;};
+
+/* ---------- Règles partagées avec le serveur (/rules.js) ---------- */
+const {FUNCS,CATS,KEY,BOARD,CLUBWIDE,normFn,normCat,parseContact,classifyEmail,qualify,keysOf,buildContact,TARGETS,autoMap,EM_HINT}=window.NXRules;
+
+/* ---------- État ---------- */
+const state={contacts:[],imports:[],seq:1,enrich:false,page:1,sel:new Set(),tab:'list'};
+const byId=id=>state.contacts.find(c=>c.id===id);
+const active=()=>state.contacts.filter(c=>!c.merged);
+function derive(c){
+ const pc=parseContact([c.email,c.phone].filter(Boolean).join(' '));Object.assign(c,{email:pc.email,phone:pc.phone,ptype:pc.ptype,bad:c.bad&&!pc.email?c.bad:''});
+ Object.assign(c,{etype:'',official:false,nameMatch:false});if(c.email)Object.assign(c,classifyEmail(c.email,c.club,c.source,c.nom));
+}
+function mk(r,imp){const c=buildContact(r);c.id=state.seq++;c.imp=imp;return c;}
+function dedupe(){
+ const m=new Map(),P=new Map();
+ for(const c of state.contacts){c.dup=null;c.dupWhy='';if(c.merged) continue;
+  const ks=keysOf(c);
+  for(const [k,w] of ks){const o=m.get(k);if(o!==undefined&&!c.dup&&!c.notDup.includes(o)){c.dup=o;c.dupWhy=w;}}
+  for(const [k] of ks) if(!m.has(k)) m.set(k,c.id);
+  c.person='';if(c.nom){const k=strip(c.nom)+'|'+strip(c.club);c.person=k;if(!P.has(k))P.set(k,[]);P.get(k).push(c);}}
+ for(const g of P.values()){const n=new Set(g.map(x=>x.email||x.phone)).size;const known=g.find(x=>x.fn!=='Fonction inconnue'&&x.fn!=='Autre fonction');
+  for(const x of g){x.siblings=n;
+   if(known&&x.fn==='Fonction inconnue'&&!x.manual){x.fn=known.fn;x.fnRule='même personne, autre ligne';if(x.cat==='Non déterminé'||x.cat==='Toutes catégories'){x.cat=known.cat;x.catWhy='Repris de la même personne';}}
+   qualify(x);}}
+}
+
+/* ---------- Base de données ---------- */
+async function api(url,body){const r=await fetch(url,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body||{})});const j=await r.json().catch(()=>({}));if(r.status===401){location.href='/login';throw new Error('session expirée');}if(!r.ok)throw new Error(j.error||('erreur '+r.status));return j;}
+async function apiGet(url){const r=await fetch(url,{cache:'no-store'});const j=await r.json().catch(()=>({}));if(r.status===401){location.href='/login';throw new Error('session expirée');}if(!r.ok)throw new Error(j.error||('erreur '+r.status));return j;}
+const ldate=s=>{const d=new Date(s);return isNaN(d)?String(s||''):d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');};
+const SIGF=['ref','club','pays','nom','fnRaw','fn','fnRule','cat','catWhy','email','etype','bad','phone','ptype','niveau','source','avis','valider','official','nameMatch','lowRel','score','status','manual','validated','needsAI','webMail','webFn','webCat','webNone','dup','dupWhy','notDup','merged','siblings','why'];
+const sig=c=>JSON.stringify(SIGF.map(k=>c[k]??null));
+const savedSig=new Map();
+function setSync(t,bad){const e=$('#sync');if(e){e.textContent=t;e.style.color=bad?'var(--rd)':'';}if(bad)toast(t);}
+let saveChain=Promise.resolve(),saveTimer=null;
+function schedulePersist(){clearTimeout(saveTimer);saveTimer=setTimeout(persist,500);}
+function persist(){
+ const dirty=state.contacts.filter(c=>savedSig.get(c.id)!==sig(c));
+ const hist=[];state.contacts.forEach(c=>(c.hist||[]).forEach(x=>{if(!x._saved){x._saved=true;hist.push({contactId:c.id,f:x.f,from:x.from,to:x.to,by:x.by});}}));
+ if(!dirty.length&&!hist.length) return;
+ const sigs=dirty.map(c=>[c.id,sig(c)]);
+ const payload=dirty.map(c=>{const o={id:c.id};SIGF.forEach(k=>o[k]=c[k]??null);return o;});
+ setSync('Enregistrement de '+fr(dirty.length)+' contact'+(dirty.length>1?'s':'')+'…');
+ saveChain=saveChain.then(async()=>{for(let s=0;s<Math.max(payload.length,1);s+=2000){await api('/api/contacts/save',{contacts:payload.slice(s,s+2000),history:s?[]:hist});}
+  sigs.forEach(([id,g])=>savedSig.set(id,g));setSync('Base synchronisée · '+ldate(new Date()).slice(11));})
+  .catch(e=>setSync("Échec de l'enregistrement : "+e.message,true));
+}
+function apiDelete(ids){saveChain=saveChain.then(()=>api('/api/contacts/delete',{ids})).then(()=>{ids.forEach(id=>savedSig.delete(id));setSync('Suppression enregistrée');}).catch(e=>setSync('Échec de la suppression : '+e.message,true));}
+async function load(){
+ setSync('Chargement de la base…');
+ try{const d=await apiGet('/api/data');
+  state.imports=d.imports.map(i=>({id:i.id,file:i.file_name,date:ldate(i.created_at).slice(0,10),rows:i.rows_total,status:i.status,cost:Number(i.ai_cost)||0,demo:false}));
+  state.contacts=d.contacts.map(c=>Object.assign(c,{hist:[],raw:null,notDup:c.notDup||[],why:c.why||[]}));
+  state.seq=1;savedSig.clear();state.contacts.forEach(c=>savedSig.set(c.id,sig(c)));
+  dedupe();setSync('Base synchronisée · '+fr(state.contacts.length)+' contacts');schedulePersist();
+ }catch(e){setSync('Chargement impossible : '+e.message,true);}
+}
+
+/* ---------- Navigation ---------- */
+const PAGES=['tableau','import','qualification','enrichissement','contacts','export'];
+function route(){const h=location.hash.slice(1);const p=PAGES.includes(h)?h:'tableau';
+ PAGES.forEach(x=>{$('#pg-'+x).hidden=x!==p;});
+ $$('#nav a').forEach(a=>a.classList.toggle('on',a.dataset.p===p));
+ cur=p;render();window.scrollTo(0,0);}
+let cur='tableau';
+function render(){schedulePersist();({tableau:rDash,import:()=>{},qualification:rQual,enrichissement:rEnr,contacts:rContacts,export:rExport})[cur]();}
+const STL={q:'Qualifié',v:'À vérifier',r:'Rejeté'};
+const pill=s=>'<span class="pill st-'+s+'">'+STL[s]+'</span>';
+const scColor=s=>s>=90?['#3dff8b','#04120a']:s>=70?['#9be8b6','#04120a']:s>=40?['#ffb547','#1a1205']:['#ff6262','#1a0505'];
+const scB=s=>{const [b,f]=scColor(s);return '<span class="sc" style="background:'+b+';color:'+f+'">'+s+'</span>';};
+function toast(t){const e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',2600);}
+function ask(txt,yes){$('#modalTxt').textContent=txt;$('#modal').classList.add('on');$('#scrim').classList.add('on');
+ const close=()=>{$('#modal').classList.remove('on');if(!$('#drawer').classList.contains('open'))$('#scrim').classList.remove('on');};
+ $('#modalNo').onclick=close;$('#modalYes').onclick=()=>{close();yes();};$('#modalYes').focus();}
+
+/* ---------- Tableau de bord ---------- */
+function stats(list){const o={n:list.length,q:0,v:0,r:0,d:0};list.forEach(c=>{o[c.status]++;if(c.dup)o.d++;});return o;}
+function rDash(){
+ const A=active(),S=stats(A);
+ const clubs=new Set(A.map(c=>strip(c.club)+'|'+strip(c.pays))).size;
+ const last=state.imports[state.imports.length-1];
+ const nouveaux=last?A.filter(c=>c.imp===last.id&&!c.dup).length:0;
+ const cost=state.imports.reduce((a,i)=>a+i.cost,0);
+ $('#dTitle').textContent=fr(S.q)+' contacts qualifiés sur '+fr(S.n);
+ $('#dSub').textContent=fr(S.v)+' restent à vérifier, '+fr(S.r)+' sont rejetés et '+fr(S.d)+' doublons attendent une décision. '+fr(A.filter(c=>c.needsAI).length)+' contacts seulement auraient besoin de l\'IA.';
+ $('#dDemo').hidden=!state.imports.some(i=>i.demo);
+ $('#dPipeNote').textContent=fr(S.n)+' contacts · '+fr(clubs)+' clubs';
+ $('#dPipe').innerHTML=[['q','pq','qualifiés'],['v','pv','à vérifier'],['r','pr','rejetés']].map(([k,c,l])=>{const w=S.n?S[k]/S.n*100:0;return w?'<div class="'+c+'" style="flex:0 0 '+w.toFixed(2)+'%" title="'+fr(S[k])+' '+l+'">'+(w>9?'<b>'+pct(S[k],S.n)+' %</b><span>'+l+'</span>':'')+'</div>':'';}).join('');
+ $('#dLegend').innerHTML=[['var(--g)','Qualifiés',S.q],['var(--am)','À vérifier',S.v],['var(--rd)','Rejetés',S.r]].map(([c,l,v])=>'<span><i style="background:'+c+'"></i>'+l+' <b>'+fr(v)+'</b> <span class="mu">('+pct(v,S.n)+' %)</span></span>').join('');
+ const K=[['Clubs importés',fr(clubs),''],['Contacts',fr(S.n),''],['Qualifiés',fr(S.q),'c-q'],['À vérifier',fr(S.v),'c-v'],['Rejetés',fr(S.r),'c-r'],['Nouveaux contacts',fr(nouveaux),'',last?'dernier import':''],['Doublons détectés',fr(S.d),'c-v'],['Coût total IA',cost.toLocaleString('fr-FR',{style:'currency',currency:'EUR'}),'','aucun appel IA à ce jour'],['Coût moyen par contact',(S.n?cost/S.n:0).toLocaleString('fr-FR',{style:'currency',currency:'EUR',maximumFractionDigits:4}),'','règles gratuites'],['Traitements réalisés',fr(state.imports.length),'']];
+ $('#dKpis').innerHTML=K.map(([l,v,c,e])=>'<div class="kpi"><span>'+l+'</span><b class="'+c+'">'+v+'</b>'+(e?'<em>'+e+'</em>':'')+'</div>').join('');
+ const H=Array(10).fill(0);A.forEach(c=>H[Math.min(9,Math.floor(c.score/10))]++);const mx=Math.max(1,...H);
+ $('#dHist').innerHTML=H.map((v,i)=>'<div style="height:'+(v/mx*100)+'%;background:'+scColor(i*10+5)[0]+'" title="'+v+' contacts"><b>'+v+'</b></div>').join('');
+ $('#dHlab').innerHTML=H.map((_,i)=>'<span>'+(i*10)+'</span>').join('');
+ const F={};A.forEach(c=>F[c.fn]=(F[c.fn]||0)+1);const fl=Object.entries(F).sort((a,b)=>b[1]-a[1]).slice(0,8);const fm=fl.length?fl[0][1]:1;
+ $('#dFns').innerHTML='<div style="display:grid;gap:9px">'+fl.map(([f,v])=>'<div style="display:grid;grid-template-columns:minmax(0,190px) minmax(0,1fr) 40px;gap:10px;align-items:center;font-size:14px"><span>'+esc(f)+'</span><div class="bar" style="height:14px"><i style="width:'+(v/fm*100)+'%;background:'+(KEY.has(f)?'var(--g)':'#4b5560')+'"></i></div><span class="num">'+v+'</span></div>').join('')+'</div><p class="note" style="margin-top:12px">En vert : fonctions utiles au recrutement Nextmoov.</p>';
+ $('#dImports').innerHTML='<thead><tr><th>Fichier</th><th>Import</th><th class="num">Lignes</th><th class="num">Qualifiés</th><th class="num">À vérifier</th><th class="num">Rejetés</th><th>Répartition</th><th>Statut</th></tr></thead><tbody>'+state.imports.slice().reverse().map(i=>{const s=stats(A.filter(c=>c.imp===i.id));return '<tr><td>'+esc(i.file)+(i.demo?' <span class="tag">démonstration</span>':'')+'</td><td class="nw">'+fdate(i.date)+'</td><td class="num">'+fr(i.rows)+'</td><td class="num c-q">'+fr(s.q)+'</td><td class="num c-v">'+fr(s.v)+'</td><td class="num c-r">'+fr(s.r)+'</td><td><div class="mini">'+['q','v','r'].map(k=>'<i style="width:'+(s.n?s[k]/s.n*100:0)+'%;background:var(--'+({q:'g',v:'am',r:'rd'})[k]+')"></i>').join('')+'</div></td><td><span class="pill '+(i.status==='En cours'?'st-v':'st-q')+'">'+esc(i.status)+'</span></td></tr>';}).join('')+'</tbody>';
+}
+
+/* ---------- Import ---------- */
+const imp={files:[],file:null,headers:[],rows:[],map:{},auto:new Set(),flags:[],sel:new Set(),delim:''};
+function rowObj(row){return window.NXRules.rowObj(imp.headers,imp.map,row);}
+function rowObjOld(row){const r={raw:{}};imp.headers.forEach((h,i)=>r.raw[h||('Colonne '+(i+1))]=row[i]??'');for(const [k] of TARGETS) r[k]=imp.map[k]!==undefined?(row[imp.map[k]]??''):'';return r;}
+function addFiles(list){const f=[...list].filter(x=>/\.csv$/i.test(x.name)||x.type==='text/csv');if(!f.length){$('#impStatus').textContent='Aucun fichier CSV dans la sélection.';return;}
+ imp.files.push(...f);rFiles();parseFile(f[0]);}
+function rFiles(){$('#files').innerHTML=imp.files.map((f,i)=>'<button class="btn sm'+(f===imp.file?' pri':'')+'" data-file="'+i+'" type="button">'+esc(f.name)+' · '+(f.size/1024).toFixed(0)+' Ko</button>').join('');}
+function parseFile(file){
+ if(!window.Papa){$('#impStatus').textContent='Le lecteur CSV n\'a pas pu se charger (connexion bloquée). Rechargez la page.';return;}
+ imp.file=file;rFiles();$('#impStatus').textContent='Lecture de '+file.name+'…';
+ Papa.parse(file,{encoding:$('#encSel').value,skipEmptyLines:false,complete:res=>{
+  let data=res.data;while(data.length&&data[data.length-1].every(v=>!String(v).trim()))data.pop();
+  if(!data.length){$('#impStatus').textContent='Fichier vide.';$('#impZone').hidden=true;return;}
+  imp.headers=data[0].map(h=>String(h).trim());imp.rows=data.slice(1);imp.delim=res.meta.delimiter;
+  imp.map=autoMap(imp.headers);imp.auto=new Set(Object.keys(imp.map));
+  flagRows();imp.sel=new Set(imp.rows.map((_,i)=>i).filter(i=>!imp.flags[i].length||imp.flags[i].every(f=>f==='en base')));
+  $('#impStatus').textContent='';$('#impZone').hidden=false;$('#impProg').hidden=true;rImport();},
+  error:e=>{$('#impStatus').textContent='Lecture impossible : '+e.message;}});
+}
+function flagRows(){
+ const base=new Map();active().forEach(c=>keysOf(c).forEach(([k])=>base.set(k,1)));
+ const seen=new Map();
+ imp.flags=imp.rows.map((row,i)=>{const f=[];
+  if(row.every(v=>!String(v).trim())) return ['vide'];
+  if(row.length!==imp.headers.length) f.push('format');
+  const r=rowObj(row);const pc=parseContact([r.contact,r.email,r.telephone].join(' '));
+  const pseudo={ref:String(r.ref).trim(),email:pc.email,etype:pc.etype,phone:pc.phone,ptype:pc.ptype,nom:String(r.nom).trim(),club:String(r.club).trim()};
+  const ks=keysOf(pseudo).map(x=>x[0]);
+  if(ks.some(k=>seen.has(k))) f.push('doublon fichier');
+  ks.forEach(k=>seen.set(k,i));
+  if(ks.some(k=>base.has(k))) f.push('en base');
+  return f;});
+}
+function rImport(){
+ const n=imp.rows.length,cnt=t=>imp.flags.filter(f=>f.includes(t)).length;
+ $('#impChips').innerHTML=[[fr(n),'lignes'],[fr(imp.headers.length),'colonnes'],[imp.delim===';'?'point-virgule':imp.delim===','?'virgule':imp.delim==='\t'?'tabulation':esc(imp.delim),'séparateur détecté'],[fr(cnt('vide')),'lignes vides'],[fr(cnt('format')),'erreurs de format'],[fr(cnt('doublon fichier')),'doublons dans le fichier'],[fr(cnt('en base')),'déjà en base'],[fr(imp.sel.size),'lignes sélectionnées']].map(([b,s])=>'<div><b>'+b+'</b><span>'+s+'</span></div>').join('');
+ const opts=v=>'<option value="">— ignorer —</option>'+imp.headers.map((h,i)=>'<option value="'+i+'"'+(v===i?' selected':'')+'>'+esc(h||'Colonne '+(i+1))+'</option>').join('');
+ $('#impMap').innerHTML=TARGETS.map(([k,l])=>'<label>'+l+(imp.auto.has(k)&&imp.map[k]!==undefined?' <em>auto</em>':'')+'<select data-map="'+k+'">'+opts(imp.map[k])+'</select></label>').join('');
+ const show=imp.rows.slice(0,150);
+ $('#impPrev').innerHTML='<thead><tr><th><input type="checkbox" id="prevAll" aria-label="Tout sélectionner"></th><th>#</th><th>Contrôle</th>'+imp.headers.map(h=>'<th>'+esc(h)+'</th>').join('')+'<th class="nx">Fonction normalisée</th><th class="nx">Catégorie</th><th class="nx num">Score</th></tr></thead><tbody>'+show.map((row,i)=>{const fl=imp.flags[i];const bad=fl.includes('vide')||fl.includes('format');let x='<td class="nx"></td><td class="nx"></td><td class="nx"></td>';
+  if(!fl.includes('vide')){const c=mk(rowObj(row),0);state.seq--;x='<td class="nx">'+esc(c.fn)+'</td><td class="nx">'+esc(c.cat)+'</td><td class="nx num">'+scB(c.score)+'</td>';}
+  return '<tr class="'+(bad?'bad':'')+'"><td><input type="checkbox" data-row="'+i+'"'+(imp.sel.has(i)?' checked':'')+' aria-label="Ligne '+(i+2)+'"></td><td class="num mu">'+(i+2)+'</td><td>'+(fl.length?fl.map(f=>'<span class="pill '+(f==='en base'?'st-n':f==='doublon fichier'?'st-v':'st-r')+'">'+f+'</span>').join(' '):'<span class="pill st-q">ok</span>')+'</td>'+imp.headers.map((_,j)=>'<td title="'+esc(row[j])+'">'+esc(row[j])+'</td>').join('')+x+'</tr>';}).join('')+'</tbody>';
+ $('#impGoTitle').textContent='Traiter '+fr(imp.sel.size)+' ligne'+(imp.sel.size>1?'s':'')+' de '+imp.file.name;
+ $('#impGo').disabled=!imp.sel.size;
+}
+async function processImport(){
+ const idx=[...imp.sel].sort((a,b)=>a-b),total=idx.length;
+ $('#impProg').hidden=false;$('#impGo').disabled=true;
+ const bar=p=>$('#impBar').style.width=p+'%',txt=t=>$('#impProgTxt').innerHTML=t;
+ const t0=performance.now();let poll=null;
+ try{
+  txt('Envoi du fichier brut vers le stockage sécurisé…');bar(3);
+  const st=await api('/api/imports/start',{fileName:imp.file.name,rowsTotal:imp.rows.length,rowsSelected:total});
+  const fd=new FormData();fd.append('cacheControl','3600');fd.append('',imp.file);
+  const up=await fetch(st.signedUrl,{method:'PUT',headers:{'x-upsert':'false'},body:fd});
+  if(!up.ok) throw new Error('envoi du fichier refusé ('+up.status+')');
+  txt('Fichier conservé. Traitement côté serveur…');bar(8);
+  poll=setInterval(async()=>{try{const d=await apiGet('/api/imports/'+st.importId);const done=d.rows_processed||0,err=d.rows_error||0,el=(performance.now()-t0)/1000,rest=done?el/done*(total-done-err):0;
+   bar(8+92*(done+err)/Math.max(1,total));txt('<b>'+fr(done)+'</b> traitées · '+fr(Math.max(0,total-done-err))+' restantes · '+fr(err)+' en erreur · coût IA 0,00 € (règles seules)'+(done?' · environ '+Math.ceil(rest)+' s restantes':''));}catch(e){}},1500);
+  const res=await api('/api/imports/'+st.importId+'/process',{mapping:imp.map,selected:idx,encoding:$('#encSel').value==='windows-1252'?'windows-1252':'utf-8'});
+  clearInterval(poll);bar(100);
+  await load();imp.sel.clear();rImport();$('#impProg').hidden=false;
+  const S=stats(active().filter(c=>c.imp===st.importId));
+  txt('<b>'+fr(res.processed)+'</b> contacts enregistrés en '+((performance.now()-t0)/1000).toFixed(1)+' s · '+fr(res.errors)+' en erreur · <b class="c-q">'+fr(S.q)+' qualifiés</b>, <b class="c-v">'+fr(S.v)+' à vérifier</b>, <b class="c-r">'+fr(S.r)+' rejetés</b>, '+fr(S.d)+' doublons. <a href="#contacts" style="color:var(--g)">Voir les contacts</a>');
+  toast(fr(res.processed)+' contacts enregistrés dans la base');
+ }catch(e){if(poll)clearInterval(poll);txt('<span class="c-r">Échec : '+esc(e.message)+'</span>');$('#impGo').disabled=false;}
+}
+
+/* ---------- Qualification ---------- */
+function rQual(){
+ const A=active(),n=A.length,ai=A.filter(c=>c.needsAI).length,web=A.filter(c=>c.webMail||c.webFn||c.webCat||c.webNone).length;
+ $('#qTitle').textContent=pct(n-ai,n)+' % des contacts sont qualifiés sans IA';
+ const rows=[['Contacts en base',n,'#4b5560'],['Tranchés par les règles, 0 €',n-ai,'var(--g)'],["À envoyer à l'IA",ai,'var(--am)'],['Recherche web utile'+(state.enrich?'':' (désactivée)'),web,'#7cc4ff']];
+ $('#qFun').innerHTML=rows.map(([l,v,c])=>'<div><span>'+l+'</span><span class="track"><i style="width:'+(n?v/n*100:0)+'%;background:'+c+'"></i></span><b>'+fr(v)+'</b></div>').join('');
+ const F={},C={},ex={};A.forEach(c=>{F[c.fn]=(F[c.fn]||0)+1;C[c.cat]=(C[c.cat]||0)+1;(ex[c.fn]=ex[c.fn]||new Set()).add(c.fnRaw||'(vide)');});
+ $('#qFns').innerHTML='<thead><tr><th>Fonction normalisée</th><th class="num">Contacts</th><th>Libellés reconnus</th></tr></thead><tbody>'+FUNCS.map(f=>'<tr><td>'+esc(f)+'</td><td class="num">'+fr(F[f]||0)+'</td><td class="mu" style="white-space:normal">'+esc([...(ex[f]||[])].slice(0,4).join(' · '))+'</td></tr>').join('')+'</tbody>';
+ $('#qCats').innerHTML='<thead><tr><th>Catégorie</th><th class="num">Contacts</th></tr></thead><tbody>'+CATS.map(c=>'<tr><td>'+esc(c)+'</td><td class="num">'+fr(C[c]||0)+'</td></tr>').join('')+'</tbody>';
+ rEst();
+ $('#qSchema').textContent=JSON.stringify({id:'NX-48240',fonction_normalisee:'Responsable de catégorie',fonction_justification:'Libellé « Responsable U17 » dans le fichier',categorie:'U17',nom:'Karim',prenom:'Benali',email_type:'aucun',telephone_format:'mobile FR',niveau:'Régional 2',pertinence_nextmoov:'haute',score:72,statut:'qualifié',sources:['fichier importé'],a_rechercher:['email nominatif'],incertitudes:['ordre prénom / nom à confirmer']},null,2)+'\n\n// Valeurs autorisées : nomenclatures ci-dessus. Champ inconnu = null, jamais inventé.';
+}
+function rEst(){
+ const A=active(),ai=A.filter(c=>c.needsAI).length,n=A.length;
+ const v=id=>parseFloat($(id).value);const per=Math.max(1,v('#cfPer')||25),ins=v('#cfInstr')||0,cin=v('#cfCin')||0,cout=v('#cfCout')||0,pin=v('#cfPin'),pout=v('#cfPout'),disc=v('#cfDisc')||0,batch=$('#cfBatch').checked,cur=$('#cfCur').value;
+ const calc=k=>{const req=Math.ceil(k/per),ti=req*ins+k*cin,to=k*cout;return {req,ti,to,cost:(isNaN(pin)||isNaN(pout))?null:(ti*pin+to*pout)/1e6*(batch?1-disc/100:1)};};
+ const e=calc(ai),all=calc(n);const money=x=>x.toLocaleString('fr-FR',{style:'currency',currency:cur,maximumFractionDigits:x<1?4:2});
+ $('#qEst').innerHTML='<div class="big">'+(e.cost===null?'Tarifs à saisir':money(e.cost))+'</div><p class="note" style="margin:6px 0 16px">pour '+fr(ai)+' contacts incertains'+(batch?' en traitement différé'+(disc?' (−'+disc+' %)':' (remise non renseignée)'):'')+($('#cfModel').value?' · modèle '+esc($('#cfModel').value):'')+'</p><div class="est">'+[['Requêtes',fr(e.req)],['Tokens entrée',fr(e.ti)],['Tokens sortie',fr(e.to)],['Coût par contact traité',e.cost===null?'—':money(ai?e.cost/ai:0)],['Si tout était envoyé à l\'IA',all.cost===null?fr(all.ti+all.to)+' tokens':money(all.cost)],['Économie des règles',all.cost===null||!all.cost?pct(all.ti+all.to-e.ti-e.to,all.ti+all.to)+' % de tokens':money(all.cost-e.cost)]].map(([l,x])=>'<div class="kpi" style="border:1px solid var(--ln);border-radius:10px"><span>'+l+'</span><b style="font-size:20px">'+x+'</b></div>').join('')+'</div>';
+}
+
+/* ---------- Enrichissement ---------- */
+function rEnr(){
+ const A=active(),n=A.length;$('#enrSw').checked=state.enrich;$('#enrLbl').textContent=state.enrich?'Recherche activée':'Recherche désactivée';
+ const L=[['Email nominatif manquant pour une fonction clé',A.filter(c=>c.webMail).length],['Fonction absente ou hors nomenclature',A.filter(c=>c.webFn).length],['Catégorie non déterminée',A.filter(c=>c.webCat).length],['Aucune coordonnée',A.filter(c=>c.webNone).length]];
+ const any=A.filter(c=>c.webMail||c.webFn||c.webCat||c.webNone).length;
+ $('#eTitle').textContent=state.enrich?fr(any)+' contacts à enrichir sur '+fr(n):'Recherche et enrichissement';
+ $('#eNote').textContent=fr(any)+' contacts ('+pct(any,n)+' % de la base) ont au moins un champ manquant ou incertain. Les autres ne seront jamais recherchés.';
+ $('#eCand').innerHTML=L.map(([l,v])=>'<div><span>'+l+'</span><b class="num">'+fr(v)+'</b><div class="bar"><i style="width:'+(n?v/n*100:0)+'%;background:#7cc4ff"></i></div></div>').join('');
+}
+
+/* ---------- Contacts ---------- */
+const flt={q:'',pays:'',club:'',fn:'',cat:'',mail:'',tel:'',st:'',min:0};
+function filtered(){const q=strip(flt.q);return active().filter(c=>(!q||strip(c.nom+' '+c.club+' '+c.email+' '+c.fnRaw).includes(q))&&(!flt.pays||c.pays===flt.pays)&&(!flt.club||c.club===flt.club)&&(!flt.fn||c.fn===flt.fn)&&(!flt.cat||c.cat===flt.cat)&&(!flt.mail||(flt.mail==='oui'?!!c.email:flt.mail==='non'?!c.email:flt.mail==='hors'?/hors/.test(c.etype):c.etype===flt.mail))&&(!flt.tel||(flt.tel==='oui'?!!c.phone:!c.phone))&&(!flt.st||(flt.st==='val'?c.validated:c.status===flt.st))&&c.score>=flt.min);}
+function opts(sel,list,all,v){sel.innerHTML='<option value="">'+all+'</option>'+list.map(x=>'<option'+(x===v?' selected':'')+'>'+esc(x)+'</option>').join('');}
+function rContacts(){
+ const A=active();
+ opts($('#fPays'),[...new Set(A.map(c=>c.pays))].filter(Boolean).sort(),'Tous',flt.pays);
+ opts($('#fClub'),[...new Set(A.filter(c=>!flt.pays||c.pays===flt.pays).map(c=>c.club))].filter(Boolean).sort(),'Tous',flt.club);
+ opts($('#fFn'),FUNCS,'Toutes',flt.fn);opts($('#fCat'),CATS,'Toutes',flt.cat);
+ $('#cDemo').hidden=!state.imports.some(i=>i.demo);
+ const dups=A.filter(c=>c.dup);$('#tabDup').textContent='Doublons ('+dups.length+')';
+ $('#cList').hidden=state.tab!=='list';$('#cDup').hidden=state.tab!=='dup';
+ $$('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===state.tab));
+ if(state.tab==='dup') return rDup(dups);
+ const L=filtered(),pages=Math.max(1,Math.ceil(L.length/50));state.page=Math.min(state.page,pages);
+ const P=L.slice((state.page-1)*50,state.page*50);
+ $('#cTitle').textContent=fr(L.length)+' contact'+(L.length>1?'s':'')+(L.length!==A.length?' sur '+fr(A.length):'');
+ $('#cTable').innerHTML='<thead><tr><th><input type="checkbox" id="pgAll" aria-label="Sélectionner la page"'+(P.length&&P.every(c=>state.sel.has(c.id))?' checked':'')+'></th><th>Club</th><th>Nom</th><th>Fonction normalisée</th><th>Catégorie</th><th>Email</th><th>Téléphone</th><th class="num">Score</th><th>Statut</th><th>Fonction originale</th><th>Pays</th><th>Source</th></tr></thead><tbody>'+(P.length?P.map(c=>'<tr><td><input type="checkbox" data-sel="'+c.id+'"'+(state.sel.has(c.id)?' checked':'')+' aria-label="Sélectionner"></td><td class="w">'+esc(c.club)+'</td><td class="w"><button class="lnk" data-open="'+c.id+'" type="button">'+(c.nom?esc(c.nom):'<span class="mu">Sans nom</span>')+'</button>'+(c.siblings>1?'<span class="tag">'+c.siblings+' coordonnées pour cette personne</span>':'')+(c.dup?' <span class="pill st-v">doublon</span>':'')+(c.validated?' <span class="pill st-q">validé</span>':'')+'</td><td>'+esc(c.fn)+'</td><td>'+esc(c.cat)+'</td><td>'+(c.email?esc(c.email)+'<span class="tag">'+c.etype+'</span>':c.bad?'<span class="c-r">'+esc(c.bad)+'</span><span class="tag">mal formé</span>':'<span class="mu">—</span>')+'</td><td>'+(c.phone?esc(c.phone)+'<span class="tag">'+c.ptype+'</span>':'<span class="mu">—</span>')+'</td><td class="num">'+scB(c.score)+'</td><td>'+pill(c.status)+'</td><td class="mu">'+esc(c.fnRaw||'—')+'</td><td>'+esc(c.pays)+'</td><td class="mu">'+esc(c.source)+'</td></tr>').join(''):'<tr><td colspan="12" class="mu" style="padding:28px;text-align:center">Aucun contact ne correspond à ces filtres.</td></tr>')+'</tbody>';
+ $('#cPager').innerHTML='<span class="note">Page '+state.page+' sur '+pages+' · 50 par page</span><div class="row"><button class="btn sm" data-pg="-1" type="button"'+(state.page<=1?' disabled':'')+'>Précédente</button><button class="btn sm" data-pg="1" type="button"'+(state.page>=pages?' disabled':'')+'>Suivante</button><button class="btn sm" id="selFilt" type="button">Sélectionner les '+fr(L.length)+' filtrés</button></div>';
+ $('#bulk').hidden=!state.sel.size;$('#bulkN').textContent=fr(state.sel.size)+' sélectionné'+(state.sel.size>1?'s':'');
+}
+const FIELDS=[['ref','Référence'],['club','Club'],['pays','Pays'],['nom','Nom'],['fnRaw','Fonction originale'],['fn','Fonction normalisée'],['cat','Catégorie'],['email','Email'],['phone','Téléphone'],['niveau','Niveau'],['source','Source'],['avis','Avis'],['score','Score']];
+function rDup(dups){
+ $('#cTitle').textContent=fr(dups.length)+' doublon'+(dups.length>1?'s':'')+' à arbitrer';
+ $('#cDup').innerHTML=dups.length?'<p class="note" style="margin-bottom:12px">Deux contacts du même club ne sont jamais fusionnés automatiquement. Comparez puis décidez.</p>'+dups.slice(0,60).map(c=>{const o=byId(c.dup);if(!o)return '';
+  const tb=x=>'<table class="kv"><tbody>'+FIELDS.map(([k,l])=>'<tr><td>'+l+'</td><td class="'+(String(c[k])!==String(o[k])?'diff':'')+'">'+esc(x[k]===''?'—':x[k])+'</td></tr>').join('')+'</tbody></table>';
+  return '<div class="dp"><div><h3 style="margin-bottom:8px">Existant · import '+o.imp+'</h3>'+tb(o)+'</div><div><h3 style="margin-bottom:8px">Nouveau · import '+c.imp+'</h3>'+tb(c)+'</div><div class="dpa"><span class="pill st-v">'+esc(c.dupWhy)+'</span><button class="btn sm pri" data-merge="'+c.id+'" type="button">Actualiser l\'existant</button><button class="btn sm" data-keep="'+c.id+'" type="button">Garder les deux</button><button class="btn sm dng" data-rejdup="'+c.id+'" type="button">Rejeter le nouveau</button></div></div>';}).join(''):'<div class="card mu">Aucun doublon en attente.</div>';
+}
+function setStatus(c,s,by){if(s==='val'){if(!c.validated){c.hist.push({t:stamp(),f:'Validation',from:'non',to:'oui',by});c.validated=true;if(c.status!=='q'){c.hist.push({t:stamp(),f:'Statut',from:STL[c.status],to:STL.q,by});c.status='q';c.manual=true;}}return;}
+ if(c.status!==s){c.hist.push({t:stamp(),f:'Statut',from:STL[c.status],to:STL[s],by});c.status=s;c.manual=true;if(s!=='q')c.validated=false;}}
+function merge(c){const o=byId(c.dup);if(!o)return;
+ ['nom','fnRaw','email','phone','niveau','source','avis','club','pays'].forEach(k=>{if(c[k]&&c[k]!==o[k]){o.hist.push({t:stamp(),f:k,from:o[k],to:c[k],by:'Actualisation, import '+c.imp});o[k]=c[k];}});
+ const f=normFn(o.fnRaw,o.nom);o.fn=f.fn;o.fnRule=f.rule;derive(o);[o.cat,o.catWhy]=normCat(o.fnRaw,o.fn,o.source,o.nom);qualify(o);
+ c.merged=o.id;c.hist.push({t:stamp(),f:'Fusion',from:'',to:'dans le contact '+(o.ref||o.id),by:'Manuel'});dedupe();}
+function openC(id){const c=byId(id);if(!c)return;
+ if(!c._loaded){c._loaded=true;c.raw=c.raw||{};apiGet('/api/contacts/'+c.id).then(d=>{c.raw=d.raw||{};c.hist=d.history.map(x=>({t:ldate(x.t),f:x.f,from:x.from,to:x.to,by:x.by,_saved:true})).concat(c.hist||[]);if($('#drawer').classList.contains('open')&&$('#drawer').dataset.id==String(c.id))openC(c.id);}).catch(()=>{});}
+ $('#drawer').dataset.id=c.id;
+ const sel=(k,list,v)=>'<select id="e_'+k+'">'+list.map(x=>'<option'+(x===v?' selected':'')+'>'+esc(x)+'</option>').join('')+'</select>';
+ const inp=(k,l)=>'<label class="f">'+l+'<input id="e_'+k+'" value="'+esc(c[k])+'"></label>';
+ const o=c.dup?byId(c.dup):null;
+ $('#drawer').innerHTML='<div class="row" style="justify-content:space-between;margin-bottom:6px"><span class="note">'+esc(c.ref||'Sans référence : création')+' · import '+c.imp+'</span><button class="btn sm" id="dClose" type="button">Fermer</button></div><h2>'+esc(c.nom||'Sans nom')+'</h2><p class="mu" style="margin:4px 0 14px">'+esc(c.club)+' · '+esc(c.pays)+'</p><div class="row" style="margin-bottom:16px">'+scB(c.score)+pill(c.status)+(c.validated?'<span class="pill st-q">validé</span>':'')+(c.needsAI?'<span class="pill st-n">à envoyer à l\'IA</span>':'')+'</div>'+
+ (o?'<div class="card" style="margin-bottom:14px;border-color:#4d3b17"><b class="c-v">Doublon possible</b> de <button class="lnk" data-open="'+o.id+'" type="button">'+esc(o.nom||'contact '+o.id)+'</button> ('+esc(c.dupWhy)+'). Arbitrage dans l\'onglet Doublons.</div>':'')+
+ '<div class="g2" style="gap:10px;margin-bottom:12px">'+inp('nom','Nom')+inp('club','Club')+inp('pays','Pays')+inp('email','Email')+inp('phone','Téléphone')+'<label class="f">Fonction normalisée'+sel('fn',FUNCS,c.fn)+'</label><label class="f">Catégorie'+sel('cat',CATS,c.cat)+'</label><label class="f">Statut<select id="e_status">'+['q','v','r'].map(s=>'<option value="'+s+'"'+(s===c.status?' selected':'')+'>'+STL[s]+'</option>').join('')+'</select></label></div>'+
+ '<div class="row" style="margin-bottom:22px"><button class="btn pri" id="eSave" type="button">Enregistrer</button><button class="btn" id="eVal" type="button">'+(c.validated?'Déjà validé':'Valider ce contact')+'</button><button class="btn dng" id="eDel" type="button">Supprimer</button></div>'+
+ '<h3 style="margin-bottom:8px">Justification du score</h3><ul class="why">'+c.why.map(([s,t])=>'<li><i class="'+(s==='+'?'c-q':s==='−'?'c-r':s==='~'?'c-v':'mu')+'">'+s+'</i><span>'+esc(t)+'</span></li>').join('')+'<li><i class="mu">i</i><span>Catégorie : '+esc(c.catWhy)+'</span></li></ul>'+
+ '<h3 style="margin:22px 0 8px">Source originale</h3><p class="note" style="margin-bottom:6px">Ligne brute du fichier, jamais modifiée. Source déclarée : '+esc(c.source||'—')+'</p><div class="scroll"><table class="kv"><tbody>'+Object.entries(c.raw).map(([k,v])=>'<tr><td>'+esc(k)+'</td><td>'+esc(v||'—')+'</td></tr>').join('')+'</tbody></table></div>'+
+ '<h3 style="margin:22px 0 8px">Historique</h3>'+(c.hist.length?'<div class="scroll"><table><thead><tr><th>Date</th><th>Champ</th><th>Avant</th><th>Après</th><th>Par</th></tr></thead><tbody>'+c.hist.slice().reverse().map(h=>'<tr><td class="nw">'+esc(h.t)+'</td><td>'+esc(h.f)+'</td><td class="mu">'+esc(h.from||'—')+'</td><td>'+esc(h.to)+'</td><td class="mu">'+esc(h.by)+'</td></tr>').join('')+'</tbody></table></div>':'<p class="note">Aucune modification depuis l\'import.</p>');
+ $('#drawer').classList.add('open');$('#scrim').classList.add('on');$('#drawer').scrollTop=0;
+ $('#dClose').onclick=closeD;
+ $('#eSave').onclick=()=>{const ch={nom:'Nom',club:'Club',pays:'Pays',email:'Email',phone:'Téléphone',fn:'Fonction normalisée',cat:'Catégorie'};let n=0;
+  for(const [k,l] of Object.entries(ch)){const v=$('#e_'+k).value.trim();if(v!==c[k]){c.hist.push({t:stamp(),f:l,from:c[k],to:v,by:'Manuel'});c[k]=v;n++;if(k==='fn')c.fnRule='saisie manuelle';if(k==='cat')c.catWhy='saisie manuelle';}}
+  derive(c);
+  qualify(c);const s=$('#e_status').value;if(s!==c.status){setStatus(c,s,'Manuel');n++;}
+  dedupe();toast(n?n+' modification'+(n>1?'s':'')+' enregistrée'+(n>1?'s':''):'Aucune modification');openC(c.id);render();};
+ $('#eVal').onclick=()=>{setStatus(c,'val','Manuel');openC(c.id);render();};
+ $('#eDel').onclick=()=>ask('Supprimer '+(c.nom||'ce contact')+' de la base ? La ligne brute du fichier importé reste conservée.',()=>{apiDelete([c.id]);state.contacts=state.contacts.filter(x=>x.id!==c.id);state.sel.delete(c.id);dedupe();closeD();render();toast('Contact supprimé');});
+}
+function closeD(){$('#drawer').classList.remove('open');$('#scrim').classList.remove('on');}
+
+/* ---------- Export ---------- */
+const SRCF={ref:['Référence',c=>c.ref],club:['Club',c=>c.club],pays:['Pays',c=>c.pays],fn:['Fonction normalisée',c=>c.fn],fnRaw:['Fonction originale',c=>c.fnRaw],nom:['Nom',c=>c.nom],contact:['Email / téléphone',c=>[c.email,c.phone].filter(Boolean).join(' / ')],email:['Email',c=>c.email],phone:['Téléphone',c=>c.phone],cat:['Catégorie',c=>c.cat],niveau:['Niveau',c=>c.niveau],source:['Source',c=>c.source],avis:['Avis calculé (Sûr / Probable / À vérifier)',c=>c.score>=90?'Sûr':c.score>=70?'Probable':'À vérifier'],avisRaw:['Avis original',c=>c.avis],fnCat:['Fonction · catégorie',c=>c.fn+(['Toutes catégories','Non déterminé'].includes(c.cat)?'':' · '+c.cat)],valider:['Valider (Oui si qualifié)',c=>c.status==='q'?'Oui':'Non'],score:['Score',c=>c.score],status:['Statut',c=>STL[c.status]],vide:['(colonne vide)',()=>'']};
+const DEFCOLS=[['Référence','ref'],['Club','club'],['Pays','pays'],['Fonction','fnCat'],['Nom','nom'],['Contact','contact'],['Niveau','niveau'],['Source','source'],['Avis','avisRaw'],['Valider','valider']];
+let xcols=DEFCOLS.map(x=>x.slice());
+function xList(){const s=$('input[name=xs]:checked').value,p=$('#xPays').value,k=$('#xCat').value,cl=[...$('#xClubs').selectedOptions].map(o=>o.value);
+ return active().filter(c=>(s==='q'?c.status==='q':s==='val'?c.validated:s==='v'?c.status==='v':c.status!=='r')&&(!p||c.pays===p)&&(!k||c.cat===k)&&(!cl.length||cl.includes(c.club)));}
+function csvOf(list){const sep=$('#xSep').value,all=$('#xQuote').checked;const cell=v=>{v=String(v??'');return all||/["\n\r]/.test(v)||v.includes(sep)?'"'+v.replace(/"/g,'""')+'"':v;};
+ return [xcols.map(x=>cell(x[0])).join(sep)].concat(list.map(c=>xcols.map(x=>cell(SRCF[x[1]][1](c))).join(sep))).join('\r\n');}
+function rExport(keep){
+ if(!keep){const A=active(),pv=$('#xPays').value,kv=$('#xCat').value,cv=[...$('#xClubs').selectedOptions].map(o=>o.value);
+  opts($('#xPays'),[...new Set(A.map(c=>c.pays))].filter(Boolean).sort(),'Tous',pv);opts($('#xCat'),CATS,'Toutes',kv);
+  $('#xClubs').innerHTML=[...new Set(A.map(c=>c.club))].filter(Boolean).sort().map(c=>'<option'+(cv.includes(c)?' selected':'')+'>'+esc(c)+'</option>').join('');
+  $('#xCols').innerHTML=xcols.map(([h,s],i)=>'<div><input data-xh="'+i+'" value="'+esc(h)+'" aria-label="En-tête de colonne"><select data-xs="'+i+'" aria-label="Donnée exportée">'+Object.entries(SRCF).map(([k,[l]])=>'<option value="'+k+'"'+(k===s?' selected':'')+'>'+l+'</option>').join('')+'</select><button class="btn" data-xu="'+i+'" type="button" aria-label="Monter"'+(i?'':' disabled')+'>↑</button><button class="btn" data-xd="'+i+'" type="button" aria-label="Descendre"'+(i<xcols.length-1?'':' disabled')+'>↓</button><button class="btn dng" data-xr="'+i+'" type="button" aria-label="Retirer">✕</button></div>').join('');}
+ const L=xList(),upd=L.filter(c=>c.ref).length,dup=L.filter(c=>c.dup).length,noC=L.filter(c=>!c.email&&!c.phone).length;
+ $('#xTitle').textContent='Export de '+fr(L.length)+' contact'+(L.length>1?'s':'')+' vers Nextmoov';
+ $('#xSim').innerHTML=[[fr(L.length),'lignes exportées',''],[fr(upd),'mises à jour (référence connue)','c-q'],[fr(L.length-upd),'créations (sans référence)',''],[fr(dup),'doublons potentiels','c-v'],[fr(noC),'sans email ni téléphone','c-r']].map(([b,s,c])=>'<div><b class="'+c+'">'+b+'</b><span>'+s+'</span></div>').join('');
+ $('#xSimNote').textContent='Simulation calculée contre la base de cette session. Contre la base Nextmoov réelle, elle demandera un export de ses références (ou un accès API) en phase 6.'+(dup?' Arbitrez les doublons avant l\'export pour éviter les fiches en double.':'');
+ const csv=csvOf(L),lines=csv.split('\r\n');
+ $('#xOut').value=lines.slice(0,40).join('\n')+(lines.length>40?'\n… '+fr(lines.length-40)+' lignes de plus':'');
+ $('#xOutNote').textContent=fr(lines.length-1)+' lignes · '+(csv.length/1024).toFixed(1)+' Ko · UTF-8 avec BOM, comme le fichier du scraper. Le fichier téléchargé est prêt pour l\'import Nextmoov.';
+}
+
+/* ---------- Événements ---------- */
+window.addEventListener('hashchange',route);
+const drop=$('#drop');
+['dragenter','dragover'].forEach(e=>drop.addEventListener(e,ev=>{ev.preventDefault();drop.classList.add('over');}));
+['dragleave','drop'].forEach(e=>drop.addEventListener(e,ev=>{ev.preventDefault();drop.classList.remove('over');}));
+drop.addEventListener('drop',ev=>addFiles(ev.dataTransfer.files));
+$('#fileIn').addEventListener('change',ev=>{addFiles(ev.target.files);ev.target.value='';});
+$('#encSel').onchange=()=>{if(imp.file)parseFile(imp.file);};
+$('#impGo').onclick=processImport;
+$('#selAll').onclick=()=>{imp.sel=new Set(imp.rows.map((_,i)=>i).filter(i=>!imp.flags[i].includes('vide')));rImport();};
+$('#selClean').onclick=()=>{imp.flags.forEach((f,i)=>{if(f.some(x=>x!=='en base'))imp.sel.delete(i);});rImport();};
+document.addEventListener('change',ev=>{const t=ev.target;
+ if(t.dataset.map){const v=t.value;if(v==='')delete imp.map[t.dataset.map];else imp.map[t.dataset.map]=+v;imp.auto.delete(t.dataset.map);flagRows();rImport();}
+ else if(t.dataset.row!==undefined){t.checked?imp.sel.add(+t.dataset.row):imp.sel.delete(+t.dataset.row);rImport();}
+ else if(t.id==='prevAll'){imp.rows.slice(0,150).forEach((_,i)=>t.checked?imp.sel.add(i):imp.sel.delete(i));rImport();}
+ else if(t.dataset.sel){const id=+t.dataset.sel;t.checked?state.sel.add(id):state.sel.delete(id);rContacts();}
+ else if(t.id==='pgAll'){const L=filtered().slice((state.page-1)*50,state.page*50);L.forEach(c=>t.checked?state.sel.add(c.id):state.sel.delete(c.id));rContacts();}
+ else if(t.id==='enrSw'){state.enrich=t.checked;rEnr();}
+ else if(t.dataset.xs!==undefined){xcols[+t.dataset.xs][1]=t.value;rExport(true);}
+ else if(t.name==='xs'||['xPays','xCat','xClubs','xSep','xQuote'].includes(t.id)){rExport(t.id!=='xPays');}
+ else if(t.id.startsWith('cf')){rEst();}
+});
+document.addEventListener('input',ev=>{const t=ev.target;
+ if(t.dataset.xh!==undefined){xcols[+t.dataset.xh][0]=t.value;rExport(true);}
+ else if(t.id&&t.id.startsWith('cf')){rEst();}
+ else if(t.id==='fMin'){flt.min=+t.value;$('#fMinV').textContent=t.value;state.page=1;rContacts();}
+ else if(t.id==='fQ'){flt.q=t.value;state.page=1;rContacts();}
+});
+const FMAP={fPays:'pays',fClub:'club',fFn:'fn',fCat:'cat',fMail:'mail',fTel:'tel',fSt:'st'};
+Object.entries(FMAP).forEach(([id,k])=>$('#'+id).addEventListener('change',e=>{flt[k]=e.target.value;if(k==='pays')flt.club='';state.page=1;rContacts();}));
+$('#fReset').onclick=()=>{Object.assign(flt,{q:'',pays:'',club:'',fn:'',cat:'',mail:'',tel:'',st:'',min:0});$('#fQ').value='';$('#fMin').value=0;$('#fMinV').textContent='0';['fMail','fTel','fSt'].forEach(i=>$('#'+i).value='');state.page=1;rContacts();};
+document.addEventListener('click',ev=>{const t=ev.target.closest('button');if(!t)return;const d=t.dataset;
+ if(d.file!==undefined){parseFile(imp.files[+d.file]);}
+ else if(d.open){openC(+d.open);}
+ else if(d.pg){state.page+= +d.pg;rContacts();}
+ else if(t.id==='selFilt'){filtered().forEach(c=>state.sel.add(c.id));rContacts();}
+ else if(d.tab){state.tab=d.tab;rContacts();}
+ else if(d.bulk){const ids=[...state.sel];
+  if(d.bulk==='none'){state.sel.clear();rContacts();}
+  else if(d.bulk==='del'){ask('Supprimer '+fr(ids.length)+' contact'+(ids.length>1?'s':'')+' ? Les lignes brutes des fichiers importés restent conservées.',()=>{apiDelete([...state.sel]);state.contacts=state.contacts.filter(c=>!state.sel.has(c.id));state.sel.clear();dedupe();render();toast(fr(ids.length)+' supprimé'+(ids.length>1?'s':''));});}
+  else{ids.forEach(id=>{const c=byId(id);if(c)setStatus(c,d.bulk,'Validation en masse');});state.sel.clear();render();toast(fr(ids.length)+' contacts mis à jour');}}
+ else if(d.merge){merge(byId(+d.merge));render();toast('Contact existant actualisé, historique conservé');}
+ else if(d.keep){const c=byId(+d.keep);c.notDup.push(c.dup);c.hist.push({t:stamp(),f:'Doublon',from:'',to:'distinct confirmé',by:'Manuel'});dedupe();render();}
+ else if(d.rejdup){const c=byId(+d.rejdup);setStatus(c,'r','Doublon rejeté');c.notDup.push(c.dup);dedupe();render();}
+ else if(d.xu!==undefined){const i=+d.xu;[xcols[i-1],xcols[i]]=[xcols[i],xcols[i-1]];rExport();}
+ else if(d.xd!==undefined){const i=+d.xd;[xcols[i+1],xcols[i]]=[xcols[i],xcols[i+1]];rExport();}
+ else if(d.xr!==undefined){xcols.splice(+d.xr,1);rExport();}
+ else if(t.id==='xAdd'){xcols.push(['Nouvelle colonne','vide']);rExport();}
+ else if(t.id==='xReset'){xcols=DEFCOLS.map(x=>x.slice());rExport();}
+ else if(t.id==='xDl'){const csv=csvOf(xList());const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}));a.download='nextmoov-export-'+today()+'.csv';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},1000);toast('Fichier téléchargé');}
+ else if(t.id==='xCopy'){const csv=csvOf(xList());const fb=()=>{const o=$('#xOut');o.value=csv;o.focus();o.select();toast('Contenu complet sélectionné : Ctrl+C ou Cmd+C');};
+  try{navigator.clipboard.writeText('﻿'+csv).then(()=>toast('CSV copié ('+fr(csv.split('\r\n').length-1)+' lignes)'),fb);}catch(e){fb();}}
+});
+$('#scrim').onclick=()=>{if(!$('#modal').classList.contains('on'))closeD();};
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if($('#modal').classList.contains('on'))$('#modalNo').click();else closeD();}});
+load().then(route);
+}
+</script>
+</body>
+</html>
