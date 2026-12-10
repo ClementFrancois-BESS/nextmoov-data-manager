@@ -579,7 +579,7 @@ async function load(){
 }
 
 /* ---------- Enrichissement IA ---------- */
-let aiRunning=false,aiStop=false,aiCfgLoaded=false;
+let aiRunning=false,aiStop=false,aiCfgLoaded=false,aiRequeue=false;
 const money=(v,cur)=>v==null?'—':Number(v).toLocaleString('fr-FR',{style:'currency',currency:cur||'USD',maximumFractionDigits:v<1?4:2});
 async function aiStatus(){
  const sel=$('#aiScope');const cur=sel.value;
@@ -592,13 +592,18 @@ async function aiStatus(){
   $('#aiBadge').style.color=d.keyPresent?'var(--g)':'var(--rd)';
   const t=d.totals;
   $('#aiStat').innerHTML=[[fr(d.pendingContacts),'contacts à enrichir'],[fr(d.pendingPages),'pages à lire'],[fr(t.updated),'contacts déjà enrichis'],[money(t.cost,s.currency),'coût IA total'],[fr(t.input+t.output),'tokens consommés'],[fr(t.errors),'pages illisibles']].map(([b,l])=>'<div><b>'+b+'</b><span>'+l+'</span></div>').join('');
-  $('#aiGo').disabled=!d.keyPresent||!d.pendingPages;
-  if(!d.pendingPages)$('#aiTxt').textContent='Rien à enrichir dans ce périmètre.';
+  $('#aiGo').disabled=!d.keyPresent||(!d.pendingPages&&!d.leftAfterAi);
+  $('#aiGo').textContent=d.pendingPages?"Lancer l'enrichissement":"Relancer l'IA sur les "+fr(d.leftAfterAi)+' restants';
+  aiRequeue=!d.pendingPages&&d.leftAfterAi>0;
+  $('#aiTxt').innerHTML=d.pendingPages?fr(d.pendingContacts)+' contacts prêts à être lus.':d.leftAfterAi?'Tout a été lu par l\'IA. <b>'+fr(d.leftAfterAi)+'</b> contacts restent à vérifier : leur page ne dit pas clairement leur rôle. <button class="btn sm" id="aiSeeLeft" type="button">Les voir</button> · ou relance l\'IA avec les consignes mises à jour (moins d\'un centime).':'Tout a été lu par l\'IA : plus aucun contact à vérifier.';
  }catch(e){$('#aiTxt').textContent='Statut indisponible : '+e.message;}
 }
 async function aiRun(){
  aiRunning=true;aiStop=false;$('#aiGo').disabled=true;$('#aiPause').disabled=false;$('#aiScope').disabled=true;
  const imp=$('#aiScope').value?+$('#aiScope').value:null;
+ if(aiRequeue){try{$('#aiTxt').textContent='Mise à jour des règles puis remise en file…';
+  for(const i of state.imports.filter(i=>!imp||i.id===imp)) await api('/api/imports/'+i.id+'/reapply',{});
+  await api('/api/ai/reset',{importId:imp});}catch(e){$('#aiTxt').innerHTML='<span class="c-r">Arrêt : '+esc(e.message)+'</span>';aiRunning=false;$('#aiPause').disabled=true;$('#aiScope').disabled=false;return;}}
  let total=0,done=0,upd=0,cost=0,tok=0,err=0;const t0=performance.now();
  try{
   const st=await apiGet('/api/ai/status'+(imp?'?import='+imp:''));total=st.pendingContacts;const cur=st.settings&&st.settings.currency;
@@ -881,6 +886,7 @@ document.addEventListener('click',ev=>{const t=ev.target.closest('button');if(!t
   else{ids.forEach(id=>{const c=byId(id);if(c)setStatus(c,d.bulk,'Validation en masse');});state.sel.clear();render();toast(fr(ids.length)+' contacts mis à jour');}}
  else if(d.reapply){const id=+d.reapply;ask('Réappliquer les règles actuelles à cet import ? Les statuts, validations et fonctions saisis à la main sont conservés.',async()=>{try{setSync('Réapplication des règles…');const r=await api('/api/imports/'+id+'/reapply',{});await load();render();toast(fr(r.updated)+' contacts recalculés');}catch(e){setSync('Échec : '+e.message,true);}});}
  else if(t.id==='aiGo'){aiRun();}
+ else if(t.id==='aiSeeLeft'){Object.assign(flt,{q:'',pays:'',club:'',fn:'',cat:'',mail:'',tel:'',st:'v',min:0});$('#fQ').value='';$('#fMin').value=0;$('#fMinV').textContent='0';['fMail','fTel'].forEach(i=>$('#'+i).value='');$('#fSt').value='v';state.page=1;location.hash='contacts';}
  else if(t.id==='aiPause'){aiStop=true;$('#aiPause').disabled=true;$('#aiTxt').innerHTML+=' · pause demandée, fin des pages en cours…';}
  else if(t.id==='cfSave'){api('/api/settings',{model:$('#cfModel').value,price_in:$('#cfPin').value,price_out:$('#cfPout').value,currency:$('#cfCur').value}).then(()=>{toast('Réglages enregistrés');aiStatus();}).catch(e=>toast('Échec : '+e.message));}
  else if(d.merge){merge(byId(+d.merge));render();toast('Contact existant actualisé, historique conservé');}
