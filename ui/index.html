@@ -460,6 +460,7 @@ textarea.out{width:100%;min-height:220px;font:13px/1.5 ui-monospace,Menlo,Consol
    <label><input type="radio" name="xs" value="all"> Qualifiés et à vérifier</label>
   </div>
   <div class="g2" style="gap:10px">
+   <label class="f">Fichier importé<select id="xImp"></select></label>
    <label class="f">Pays<select id="xPays"></select></label>
    <label class="f">Catégorie<select id="xCat"></select></label>
   </div>
@@ -825,11 +826,12 @@ function closeD(){$('#drawer').classList.remove('open');$('#scrim').classList.re
 const SRCF={ref:['Référence',c=>c.ref],club:['Club',c=>c.club],pays:['Pays',c=>c.pays],fn:['Fonction normalisée',c=>c.fn],fnRaw:['Fonction originale',c=>c.fnRaw],nom:['Nom',c=>c.nom],contact:['Email / téléphone',c=>[c.email,c.phone].filter(Boolean).join(' / ')],email:['Email',c=>c.email],phone:['Téléphone',c=>c.phone],cat:['Catégorie',c=>c.cat],niveau:['Niveau',c=>c.niveau],source:['Source',c=>c.source],avis:['Avis calculé (Sûr / Probable / À vérifier)',c=>c.score>=90?'Sûr':c.score>=70?'Probable':'À vérifier'],avisRaw:['Avis original',c=>c.avis],fnCat:['Fonction · catégorie',c=>c.fn+(['Toutes catégories','Non déterminé'].includes(c.cat)?'':' · '+c.cat)],valider:['Valider (Oui si qualifié)',c=>c.status==='q'?'Oui':'Non'],score:['Score',c=>c.score],status:['Statut',c=>STL[c.status]],vide:['(colonne vide)',()=>'']};
 const DEFCOLS=[['Référence','ref'],['Club','club'],['Pays','pays'],['Fonction','fnCat'],['Nom','nom'],['Contact','contact'],['Niveau','niveau'],['Source','source'],['Avis','avisRaw'],['Valider','valider']];
 let xcols=DEFCOLS.map(x=>x.slice());
-function xList(){const s=$('input[name=xs]:checked').value,p=$('#xPays').value,k=$('#xCat').value,cl=[...$('#xClubs').selectedOptions].map(o=>o.value);
- return active().filter(c=>(s==='q'?c.status==='q':s==='val'?c.validated:s==='v'?c.status==='v':c.status!=='r')&&(!p||c.pays===p)&&(!k||c.cat===k)&&(!cl.length||cl.includes(c.club)));}
+function xList(){const im=$('#xImp').value,s=$('input[name=xs]:checked').value,p=$('#xPays').value,k=$('#xCat').value,cl=[...$('#xClubs').selectedOptions].map(o=>o.value);
+ return active().filter(c=>(!im||String(c.imp)===im)&&(s==='q'?c.status==='q':s==='val'?c.validated:s==='v'?c.status==='v':c.status!=='r')&&(!p||c.pays===p)&&(!k||c.cat===k)&&(!cl.length||cl.includes(c.club)));}
 function csvOf(list){const sep=$('#xSep').value,all=$('#xQuote').checked;const cell=v=>{v=String(v??'');return all||/["\n\r]/.test(v)||v.includes(sep)?'"'+v.replace(/"/g,'""')+'"':v;};
  return [xcols.map(x=>cell(x[0])).join(sep)].concat(list.map(c=>xcols.map(x=>cell(SRCF[x[1]][1](c))).join(sep))).join('\r\n');}
 function rExport(keep){
+ if(!keep){const iv=$('#xImp').value;$('#xImp').innerHTML='<option value="">Tous les fichiers</option>'+state.imports.slice().reverse().map(i=>'<option value="'+i.id+'"'+(String(i.id)===iv?' selected':'')+'>'+esc(i.file)+'</option>').join('');}
  if(!keep){const A=active(),pv=$('#xPays').value,kv=$('#xCat').value,cv=[...$('#xClubs').selectedOptions].map(o=>o.value);
   opts($('#xPays'),[...new Set(A.map(c=>c.pays))].filter(Boolean).sort(),'Tous',pv);opts($('#xCat'),CATS,'Toutes',kv);
   $('#xClubs').innerHTML=[...new Set(A.map(c=>c.club))].filter(Boolean).sort().map(c=>'<option'+(cv.includes(c)?' selected':'')+'>'+esc(c)+'</option>').join('');
@@ -862,7 +864,7 @@ document.addEventListener('change',ev=>{const t=ev.target;
  else if(t.id==='pgAll'){const L=filtered().slice((state.page-1)*50,state.page*50);L.forEach(c=>t.checked?state.sel.add(c.id):state.sel.delete(c.id));rContacts();}
  else if(t.id==='enrSw'){state.enrich=t.checked;rEnr();}
  else if(t.dataset.xs!==undefined){xcols[+t.dataset.xs][1]=t.value;rExport(true);}
- else if(t.name==='xs'||['xPays','xCat','xClubs','xSep','xQuote'].includes(t.id)){rExport(t.id!=='xPays');}
+ else if(t.name==='xs'||['xImp','xPays','xCat','xClubs','xSep','xQuote'].includes(t.id)){rExport(t.id!=='xPays');}
  else if(t.id.startsWith('cf')){rEst();}
  else if(t.id==='aiScope'){aiStatus();}
 });
