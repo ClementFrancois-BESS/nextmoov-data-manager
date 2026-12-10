@@ -42,6 +42,6 @@ export async function POST(request, { params }) {
     const { error } = await supabase.from('contacts').upsert(out.slice(s, s + 500), { onConflict: 'id', defaultToNull: false });
     if (error) return Response.json({ error: error.message }, { status: 500 });
   }
-  await supabase.from('imports').update({ status: 'règles réappliquées' }).eq('id', id);
+  await supabase.from('imports').update({ status: 'règles réappliquées', columns: Object.keys(map) }).eq('id', id);
   return Response.json({ ok: true, updated: out.length, mapping: map });
 }
