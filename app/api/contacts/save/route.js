@@ -14,7 +14,7 @@ export async function POST(request) {
   for (let s = 0; s < list.length; s += 500) {
     const rows = list.slice(s, s + 500).filter((c) => Number.isInteger(c.id)).map((c) => ({ id: c.id, ...toDb(c) }));
     if (!rows.length) continue;
-    const { error } = await supabase.from('contacts').upsert(rows, { onConflict: 'id' });
+    const { error } = await supabase.from('contacts').upsert(rows, { onConflict: 'id', defaultToNull: false });
     if (error) return Response.json({ error: error.message, saved }, { status: 500 });
     saved += rows.length;
   }

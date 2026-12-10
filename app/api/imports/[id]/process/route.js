@@ -45,7 +45,7 @@ export async function POST(request, { params }) {
       } catch { errors++; }
     }
     if (batch.length) {
-      const { error: e3 } = await supabase.from('contacts').insert(batch);
+      const { error: e3 } = await supabase.from('contacts').insert(batch, { defaultToNull: false });
       if (e3) { errors += batch.length; } else done += batch.length;
     }
     await supabase.from('imports').update({ rows_processed: done, rows_error: errors }).eq('id', id);

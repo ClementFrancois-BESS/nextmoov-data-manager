@@ -56,10 +56,10 @@ export async function POST(request) {
     }
     if (cfg.price_in != null && cfg.price_out != null) run.cost = ((run.input_tokens || 0) * cfg.price_in + (run.output_tokens || 0) * cfg.price_out) / 1e6;
     if (rows.length) {
-      const { error } = await supabase.from('contacts').upsert(rows, { onConflict: 'id' });
+      const { error } = await supabase.from('contacts').upsert(rows, { onConflict: 'id', defaultToNull: false });
       if (error) run.error = (run.error ? run.error + ' · ' : '') + 'enregistrement : ' + error.message;
     }
-    await supabase.from('ai_runs').insert(run);
+    await supabase.from('ai_runs').insert(run, { defaultToNull: false });
     totals.pages++; totals.contacts += group.length; totals.updated += run.updated || 0;
     totals.input += run.input_tokens || 0; totals.output += run.output_tokens || 0; totals.cost += run.cost || 0;
   }

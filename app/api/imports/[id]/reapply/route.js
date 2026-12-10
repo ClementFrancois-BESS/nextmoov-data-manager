@@ -26,6 +26,7 @@ export async function POST(request, { params }) {
   const map = rules.autoMap(headers, values.slice(0, 200));
   const out = rows.map((r, i) => {
     const c = rules.buildContact(rules.rowObj(headers, map, values[i]));
+    Object.assign(c, { aiDone: false, aiFn: null, aiCat: null, aiFootball: null, aiConfidence: null, aiEvidence: '', aiSource: '', aiError: '' });
     if (r.ai_done) rules.applyAi(c, { aiDone: true, aiFn: r.ai_fn, aiCat: r.ai_cat, aiFootball: r.ai_football, aiConfidence: r.ai_confidence, aiEvidence: r.ai_evidence, aiSource: r.ai_source, aiError: r.ai_error });
     if (r.fn_rule === 'saisie manuelle') { c.fn = r.fn; c.fnRule = r.fn_rule; }
     if (r.cat_why === 'saisie manuelle') { c.cat = r.cat; c.catWhy = r.cat_why; }
@@ -38,7 +39,7 @@ export async function POST(request, { params }) {
     return { id: r.id, ...toDb(c) };
   });
   for (let s = 0; s < out.length; s += 500) {
-    const { error } = await supabase.from('contacts').upsert(out.slice(s, s + 500), { onConflict: 'id' });
+    const { error } = await supabase.from('contacts').upsert(out.slice(s, s + 500), { onConflict: 'id', defaultToNull: false });
     if (error) return Response.json({ error: error.message }, { status: 500 });
   }
   await supabase.from('imports').update({ status: 'règles réappliquées' }).eq('id', id);
