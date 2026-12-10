@@ -56,7 +56,8 @@ Préparateur physique	à l'identique
 Responsable des jeunes	à l'identique
 Secrétaire	Secrétariat du club
 Centre de formation, Responsable de la formation · Formation	Responsable formation
-Ce qui perd l'information : Responsable de catégorie · U18 devient « Contact du club » — le U18 est perdu. Écrire Entraîneur U18 à la place. Même chose pour Responsable administratif, salarié, Personne de contact, Responsable de commission, Webmaster, Kiné : tous deviennent « Contact du club ».
+Responsable de catégorie · U18 ou Responsable d'équipe U18	Entraîneur U18
+Ce qui perd l'information : Responsable administratif, salarié, Personne de contact, Responsable de commission, Webmaster, Kiné deviennent tous « Contact du club », sans leur catégorie.
 
 Règle simple : quand la personne encadre une équipe, écrire Entraîneur suivi de la catégorie. Les formulations administratives perdent la catégorie.
 
