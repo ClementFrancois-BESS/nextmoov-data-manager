@@ -248,6 +248,7 @@ pre{background:#0a0c0e;border:1px solid var(--ln);border-radius:10px;padding:14p
     <div class="bar"><i id="impBar"></i></div>
     <div class="row note" id="impProgTxt"></div>
    </div>
+   <div id="impEst" hidden style="margin-top:16px"></div>
   </div>
  </div>
 </div>
@@ -291,6 +292,7 @@ pre{background:#0a0c0e;border:1px solid var(--ln);border-radius:10px;padding:14p
     <label class="f">Identifiant du modèle<input id="cfModel" placeholder="à copier depuis la doc du fournisseur"></label>
     <label class="f">Prix entrée, par million de tokens<input id="cfPin" type="number" min="0" step="0.01" inputmode="decimal" placeholder="non renseigné"></label>
     <label class="f">Prix sortie, par million de tokens<input id="cfPout" type="number" min="0" step="0.01" inputmode="decimal" placeholder="non renseigné"></label>
+    <label class="f">Prix d'une recherche internet<input id="cfPs" type="number" min="0" step="0.001" inputmode="decimal" placeholder="non renseigné"></label>
     <label class="f">Devise<select id="cfCur"><option value="USD">USD</option><option value="EUR">EUR</option></select></label>
     <label class="f">Contacts par requête<input id="cfPer" type="number" min="1" max="200" value="25"></label>
     <label class="f">Tokens d'instructions par requête<input id="cfInstr" type="number" min="0" value="700"></label>
@@ -348,33 +350,37 @@ pre{background:#0a0c0e;border:1px solid var(--ln);border-radius:10px;padding:14p
 </style>
 <div class="head">
  <div><h1 id="eTitle">Recherche et enrichissement</h1><p class="sub">La recherche internet ne vise que les données manquantes ou incertaines. Les informations déjà présentes dans le CSV restent prioritaires, et chaque source trouvée est conservée.</p></div>
- <label class="sw"><input type="checkbox" id="enrSw"><i></i><span id="enrLbl">Recherche désactivée</span></label>
+ <label class="sw" hidden><input type="checkbox" id="enrSw"><i></i><span id="enrLbl"></span></label>
 </div>
 <div class="g2">
  <div class="card"><h2>Contacts candidats</h2><p class="note" style="margin:-4px 0 14px" id="eNote"></p><div class="cand" id="eCand"></div></div>
  <div class="card">
-  <h2>Ordre de recherche</h2>
+  <h2>Ordre de traitement</h2>
   <ol class="order" style="margin-top:4px">
-   <li><span><b>Le CSV importé</b><br><span class="note">Aucune recherche si l'information y est déjà, avec un score suffisant.</span></span></li>
-   <li><span><b>La base centrale</b><br><span class="note">Un contact déjà qualifié lors d'un import précédent n'est pas recherché de nouveau.</span></span></li>
-   <li><span><b>Le site officiel du club</b><br><span class="note">Organigramme, page staff, mentions de contact.</span></span></li>
-   <li><span><b>Fédération, ligue, district</b><br><span class="note">Annuaires officiels des clubs et des éducateurs.</span></span></li>
-   <li><span><b>Recherche web générale</b><br><span class="note">En dernier recours, avec source obligatoire. Sans source, rien n'est modifié.</span></span></li>
+   <li><span><b>Les règles gratuites</b><br><span class="note">Tout ce que le fichier dit déjà avec un score suffisant n'est jamais recherché.</span></span></li>
+   <li><span><b>La page source (Qualification IA)</b><br><span class="note">L'IA lit la page indiquée dans le fichier. Environ cent fois moins cher : passe toujours en premier.</span></span></li>
+   <li><span><b>La recherche internet (ici)</b><br><span class="note">Pour ce qui manque encore : site du club, fédération, ligue, district, presse locale. Une recherche par contact au plus.</span></span></li>
+   <li><span><b>La vérification</b><br><span class="note">La page trouvée doit venir de la recherche, et la citation ou l'email doit y figurer réellement. Sinon rien n'est modifié.</span></span></li>
   </ol>
  </div>
  <div class="card">
   <h2>Règles fixes</h2>
   <ul style="margin:0;padding-left:20px;display:grid;gap:6px">
-   <li>Une recherche par contact au plus, et seulement pour les champs listés à gauche.</li>
+   <li>Une recherche par contact au plus. Une fonction ou une catégorie déjà connue n'est jamais remplacée.</li>
    <li>Une information introuvable reste vide et le contact reste « à vérifier ».</li>
-   <li>Chaque champ enrichi garde son URL source et sa date.</li>
+   <li>Chaque information trouvée garde son URL source, sa citation et sa date ; elle s'affiche dans la fiche du contact.</li>
+   <li>Un email trouvé sur internet est rangé à part : l'import du Tableur de l'admin ne met à jour que la ligne existante, il ne peut pas ajouter une coordonnée. Tu le retrouves dans la fiche, et en colonne optionnelle de l'export.</li>
    <li>La vérification qu'un email « correspond au club » compare le domaine avec le site du club ; elle ne prouve pas que l'adresse fonctionne.</li>
   </ul>
  </div>
  <div class="card">
-  <h2>Lancement</h2>
-  <p class="note" style="margin-bottom:14px"><b class="c-v">Pas encore disponible.</b> Cette page montre seulement quels contacts profiteraient d'une recherche sur internet ; rien n'est lancé d'ici. Ce qui fonctionne aujourd'hui : la lecture par l'IA de la page source de chaque contact, sur la page « Qualification IA ».</p>
-  <div class="row"><button class="btn pri" type="button" disabled>Recherche internet : à venir</button></div>
+  <div class="row" style="justify-content:space-between;margin-bottom:10px"><h2>Lancement</h2><label class="f" style="min-width:220px">Périmètre<select id="wScope"><option value="">Tous les imports</option></select></label></div>
+  <div class="row" style="gap:18px;margin-bottom:12px"><label><input type="checkbox" id="wFn" checked> Fonction ou catégorie manquante</label><label><input type="checkbox" id="wMail"> Email nominatif manquant (fonction clé)</label></div>
+  <div id="wEst" class="note" style="margin-bottom:14px">Calcul de l'estimation…</div>
+  <div class="chips" id="wStat" style="margin-bottom:14px"></div>
+  <div class="row"><button class="btn pri" id="wGo" type="button" disabled>Lancer la recherche internet</button><button class="btn" id="wPause" type="button" disabled>Pause</button></div>
+  <p class="note" id="wTxt" style="margin-top:10px"></p>
+  <div class="bar" style="height:12px;margin-top:10px"><i id="wBar"></i></div>
  </div>
 </div>
 </section>
@@ -410,7 +416,7 @@ pre{background:#0a0c0e;border:1px solid var(--ln);border-radius:10px;padding:14p
   <label class="f">Catégorie<select id="fCat"></select></label>
   <label class="f">Email<select id="fMail"><option value="">Tous</option><option value="oui">Présent</option><option value="nominatif">Nominatif</option><option value="fonction">De fonction</option><option value="générique">Général du club</option><option value="non rattachée">Non rattaché</option><option value="hors">Hors cible ou hors foot</option><option value="non">Absent</option></select></label>
   <label class="f">Téléphone<select id="fTel"><option value="">Tous</option><option value="oui">Présent</option><option value="non">Absent</option></select></label>
-  <label class="f">Statut<select id="fSt"><option value="">Tous</option><option value="q">Qualifié</option><option value="v">À vérifier</option><option value="r">Rejeté</option><option value="val">Validés manuellement</option><option value="ai">Enrichis par l'IA</option><option value="aioff">Écartés par l'IA (hors football)</option></select></label>
+  <label class="f">Statut<select id="fSt"><option value="">Tous</option><option value="q">Qualifié</option><option value="v">À vérifier</option><option value="r">Rejeté</option><option value="val">Validés manuellement</option><option value="ai">Enrichis par l'IA</option><option value="srch">Cherchés sur internet</option><option value="srchmail">Email trouvé sur internet</option><option value="aioff">Écartés par l'IA (hors football)</option></select></label>
   <label class="f">Score minimum : <b id="fMinV" style="color:var(--ink)">0</b><input id="fMin" type="range" min="0" max="100" step="5" value="0"></label>
   <button class="btn" id="fReset" type="button">Réinitialiser</button>
  </div>
@@ -526,7 +532,7 @@ const fdate=s=>{const [y,m,d]=s.split('-');return d+'/'+m+'/'+y;};
 const {FUNCS,CATS,KEY,BOARD,CLUBWIDE,normFn,normCat,parseContact,classifyEmail,qualify,keysOf,buildContact,TARGETS,autoMap,EM_HINT}=window.NXRules;
 
 /* ---------- État ---------- */
-const state={contacts:[],imports:[],seq:1,enrich:false,page:1,sel:new Set(),tab:'list'};
+const state={contacts:[],imports:[],seq:1,enrich:true,page:1,sel:new Set(),tab:'list'};
 const byId=id=>state.contacts.find(c=>c.id===id);
 const active=()=>state.contacts.filter(c=>!c.merged);
 function derive(c){
@@ -588,7 +594,7 @@ async function aiStatus(){
  if(aiRunning) return;
  try{const d=await apiGet('/api/ai/status'+(sel.value?'?import='+sel.value:''));
   const s=d.settings||{};
-  if(!aiCfgLoaded){aiCfgLoaded=true;$('#cfModel').value=s.model||'';$('#cfPin').value=s.price_in??'';$('#cfPout').value=s.price_out??'';$('#cfCur').value=s.currency||'USD';rEst();}
+  if(!aiCfgLoaded){aiCfgLoaded=true;$('#cfModel').value=s.model||'';$('#cfPin').value=s.price_in??'';$('#cfPout').value=s.price_out??'';$('#cfPs').value=s.price_search??'';$('#cfCur').value=s.currency||'USD';rEst();}
   $('#aiBadge').textContent=d.keyPresent?'IA connectée · '+(s.model||''):'Clé API absente côté serveur';
   $('#aiBadge').style.color=d.keyPresent?'var(--g)':'var(--rd)';
   const t=d.totals;
@@ -619,6 +625,52 @@ async function aiRun(){
   toast(aiStop?'Enrichissement en pause':'Enrichissement terminé : '+fr(upd)+' contacts enrichis');
  }catch(e){$('#aiTxt').innerHTML='<span class="c-r">Arrêt : '+esc(e.message)+'</span> · les résultats déjà obtenus sont enregistrés.';}
  aiRunning=false;$('#aiPause').disabled=true;$('#aiScope').disabled=false;
+ await load();render();
+}
+
+/* ---------- Estimation et recherche internet ---------- */
+const m$=(v,cur)=>v==null?'tarif à renseigner':money(v,cur);
+function estHtml(d){
+ const cur=d.currency,w=d.web,pg=d.page;
+ const tot=(pg.cost??0)+(w.costLikely??0);
+ return '<div class="chips" style="margin-bottom:10px">'+[[fr(pg.contacts),'contacts à faire lire (page source)'],[m$(pg.cost,cur),'lecture des pages'],[fr(w.fnLikely)+(w.fnMax>w.fnLikely?' à '+fr(w.fnMax):''),'contacts à chercher sur internet ensuite'],[m$(w.costLikely,cur)+(w.costMax>w.costLikely?' à '+m$(w.costMax,cur):''),'recherche internet'],[fr(w.mail),'emails nominatifs à chercher (option)'],[m$(w.costMail,cur),'option emails']].map(([b,l])=>'<div><b>'+b+'</b><span>'+l+'</span></div>').join('')+'</div>'+
+ '<p class="note"><b>Total probable sans l\'option emails : '+m$(tot,cur)+'.</b> Lecture des pages : '+esc(pg.basis)+'. Recherche internet : '+esc(w.basis)+(w.ratio!=null?' ; '+Math.round(w.ratio*100)+' % des contacts lus restent à vérifier après la lecture de leur page (mesuré)':' ; fourchette haute si aucun contact n\'est tranché par la lecture des pages')+'. Le coût réel s\'affiche pendant le traitement.'+(d.priceMissing?' <span class="c-v">Un tarif manque : renseigne-le sur la page Qualification IA.</span>':'')+'</p>';
+}
+async function showImportEstimate(id){
+ const box=$('#impEst');box.hidden=false;box.innerHTML='<div class="card" style="border-color:var(--gd)"><h2>Estimation du coût IA pour ce fichier</h2><p class="note">Calcul…</p></div>';
+ try{const d=await apiGet('/api/estimate?import='+id);
+  box.innerHTML='<div class="card" style="border-color:var(--gd)"><h2 style="margin-bottom:10px">Estimation du coût IA pour ce fichier</h2>'+estHtml(d)+'<div class="row" style="margin-top:12px"><a class="btn pri" href="#qualification">1. Lire les pages sources</a><a class="btn" href="#enrichissement">2. Recherche internet</a></div><p class="note" style="margin-top:8px">Rien n\'est lancé sans ton clic.</p></div>';
+ }catch(e){box.innerHTML='<p class="note c-r">Estimation indisponible : '+esc(e.message)+'</p>';}
+}
+let wRunning=false,wStop=false;
+async function wStatus(){
+ const sel=$('#wScope');const cur=sel.value;
+ sel.innerHTML='<option value="">Tous les imports</option>'+state.imports.map(i=>'<option value="'+i.id+'"'+(String(i.id)===cur?' selected':'')+'>'+esc(i.file)+'</option>').join('');
+ if(wRunning)return;
+ try{const d=await apiGet('/api/estimate'+(sel.value?'?import='+sel.value:''));
+  const fn=$('#wFn').checked,ml=$('#wMail').checked,n=(fn?d.web.fnNow:0)+(ml?d.web.mail:0),c=d.web.unit==null?null:n*d.web.unit;
+  $('#wEst').innerHTML=estHtml(d)+'<p class="note" style="margin-top:8px"><b>Prêts maintenant pour la recherche internet : '+fr(n)+' contacts, environ '+m$(c,d.currency)+'.</b>'+(d.page.contacts?' '+fr(d.page.contacts)+' contacts attendent encore la lecture de leur page (moins chère) : ils seront cherchés ensuite seulement s\'il leur manque encore quelque chose.':'')+'</p>';
+  $('#wGo').disabled=!n||(!fn&&!ml);$('#wGo').textContent=n?'Lancer la recherche sur '+fr(n)+' contacts':'Rien à chercher pour l\'instant';
+ }catch(e){$('#wEst').textContent='Estimation indisponible : '+e.message;}
+}
+async function wRun(){
+ wRunning=true;wStop=false;$('#wGo').disabled=true;$('#wPause').disabled=false;$('#wScope').disabled=true;
+ const imp=$('#wScope').value?+$('#wScope').value:null,fn=$('#wFn').checked,ml=$('#wMail').checked;
+ let done=0,upd=0,em=0,cost=0,srch=0,err=0,total=0;const t0=performance.now();
+ try{
+  while(!wStop){
+   const r=await api('/api/web/run',{importId:imp,fn,mail:ml,maxGroups:4});
+   if(!total)total=r.contacts+r.remainingContacts;
+   done+=r.contacts;upd+=r.updated;em+=r.emails;cost+=r.cost;srch+=r.searches;err+=r.errors;
+   const el=(performance.now()-t0)/1000,rest=done?el/done*Math.max(0,total-done):0;
+   $('#wBar').style.width=Math.min(100,done/Math.max(1,total)*100)+'%';
+   $('#wTxt').innerHTML='<b>'+fr(done)+'</b> / '+fr(total)+' contacts cherchés · <b class="c-q">'+fr(upd)+' complétés</b>'+(ml?' · '+fr(em)+' emails trouvés':'')+' · '+fr(srch)+' recherches · coût réel '+money(cost)+(err?' · '+fr(err)+' clubs en erreur (réessayés au prochain passage)':'')+(r.remainingGroups?' · environ '+Math.ceil(rest/60)+' min restantes':'');
+   if(r.stalled){$('#wTxt').innerHTML+=' · <span class="c-r">arrêt : l\'API refuse les requêtes pour l\'instant, réessaie plus tard.</span>';break;}
+   if(!r.remainingGroups||!r.groups)break;
+  }
+  toast(wStop?'Recherche en pause':'Recherche terminée : '+fr(upd)+' contacts complétés');
+ }catch(e){$('#wTxt').innerHTML='<span class="c-r">Arrêt : '+esc(e.message)+'</span> · les résultats déjà obtenus sont enregistrés.';}
+ wRunning=false;$('#wPause').disabled=true;$('#wScope').disabled=false;
  await load();render();
 }
 
@@ -729,6 +781,7 @@ async function processImport(){
   const S=stats(active().filter(c=>c.imp===st.importId));
   txt('<b>'+fr(res.processed)+'</b> contacts enregistrés en '+((performance.now()-t0)/1000).toFixed(1)+' s · '+fr(res.errors)+' en erreur · <b class="c-q">'+fr(S.q)+' qualifiés</b>, <b class="c-v">'+fr(S.v)+' à vérifier</b>, <b class="c-r">'+fr(S.r)+' rejetés</b>, '+fr(S.d)+' doublons. <a href="#contacts" style="color:var(--g)">Voir les contacts</a>');
   toast(fr(res.processed)+' contacts enregistrés dans la base');
+  showImportEstimate(st.importId);
  }catch(e){if(poll)clearInterval(poll);txt('<span class="c-r">Échec : '+esc(e.message)+'</span>');$('#impGo').disabled=false;}
 }
 
@@ -760,12 +813,13 @@ function rEnr(){
  const any=A.filter(c=>c.webMail||c.webFn||c.webCat||c.webNone).length;
  $('#eTitle').textContent=state.enrich?fr(any)+' contacts à enrichir sur '+fr(n):'Recherche et enrichissement';
  $('#eNote').textContent=fr(any)+' contacts ('+pct(any,n)+' % de la base) ont au moins un champ manquant ou incertain. Les autres ne seront jamais recherchés.';
+ wStatus();
  $('#eCand').innerHTML=L.map(([l,v])=>'<div><span>'+l+'</span><b class="num">'+fr(v)+'</b><div class="bar"><i style="width:'+(n?v/n*100:0)+'%;background:#7cc4ff"></i></div></div>').join('');
 }
 
 /* ---------- Contacts ---------- */
 const flt={q:'',pays:'',club:'',fn:'',cat:'',mail:'',tel:'',st:'',min:0};
-function filtered(){const q=strip(flt.q);return active().filter(c=>(!q||strip(c.nom+' '+c.club+' '+c.email+' '+c.fnRaw).includes(q))&&(!flt.pays||c.pays===flt.pays)&&(!flt.club||c.club===flt.club)&&(!flt.fn||c.fn===flt.fn)&&(!flt.cat||c.cat===flt.cat)&&(!flt.mail||(flt.mail==='oui'?!!c.email:flt.mail==='non'?!c.email:flt.mail==='hors'?/hors/.test(c.etype):c.etype===flt.mail))&&(!flt.tel||(flt.tel==='oui'?!!c.phone:!c.phone))&&(!flt.st||(flt.st==='val'?c.validated:flt.st==='ai'?c.aiDone:flt.st==='aioff'?c.aiFootball===false:c.status===flt.st))&&c.score>=flt.min);}
+function filtered(){const q=strip(flt.q);return active().filter(c=>(!q||strip(c.nom+' '+c.club+' '+c.email+' '+c.fnRaw).includes(q))&&(!flt.pays||c.pays===flt.pays)&&(!flt.club||c.club===flt.club)&&(!flt.fn||c.fn===flt.fn)&&(!flt.cat||c.cat===flt.cat)&&(!flt.mail||(flt.mail==='oui'?!!c.email:flt.mail==='non'?!c.email:flt.mail==='hors'?/hors/.test(c.etype):c.etype===flt.mail))&&(!flt.tel||(flt.tel==='oui'?!!c.phone:!c.phone))&&(!flt.st||(flt.st==='val'?c.validated:flt.st==='ai'?c.aiDone:flt.st==='srch'?c.srchDone:flt.st==='srchmail'?!!c.srchEmail:flt.st==='aioff'?c.aiFootball===false:c.status===flt.st))&&c.score>=flt.min);}
 function opts(sel,list,all,v){sel.innerHTML='<option value="">'+all+'</option>'+list.map(x=>'<option'+(x===v?' selected':'')+'>'+esc(x)+'</option>').join('');}
 function rContacts(){
  const A=active();
@@ -823,7 +877,7 @@ function openC(id){const c=byId(id);if(!c)return;
 function closeD(){$('#drawer').classList.remove('open');$('#scrim').classList.remove('on');}
 
 /* ---------- Export ---------- */
-const SRCF={ref:['Référence',c=>c.ref],club:['Club',c=>c.club],pays:['Pays',c=>c.pays],fn:['Fonction normalisée',c=>c.fn],fnRaw:['Fonction originale',c=>c.fnRaw],nom:['Nom',c=>c.nom],contact:['Email / téléphone',c=>[c.email,c.phone].filter(Boolean).join(' / ')],email:['Email',c=>c.email],phone:['Téléphone',c=>c.phone],cat:['Catégorie',c=>c.cat],niveau:['Niveau',c=>c.niveau],source:['Source',c=>c.source],avis:['Avis calculé (Sûr / Probable / À vérifier)',c=>c.score>=90?'Sûr':c.score>=70?'Probable':'À vérifier'],avisRaw:['Avis original',c=>c.avis],fnCat:['Fonction · catégorie',c=>c.fn+(['Toutes catégories','Non déterminé'].includes(c.cat)?'':' · '+c.cat)],valider:['Valider (Oui si qualifié)',c=>c.status==='q'?'Oui':'Non'],score:['Score',c=>c.score],status:['Statut',c=>STL[c.status]],vide:['(colonne vide)',()=>'']};
+const SRCF={ref:['Référence',c=>c.ref],club:['Club',c=>c.club],pays:['Pays',c=>c.pays],fn:['Fonction normalisée',c=>c.fn],fnRaw:['Fonction originale',c=>c.fnRaw],nom:['Nom',c=>c.nom],contact:['Email / téléphone',c=>[c.email,c.phone].filter(Boolean).join(' / ')],email:['Email',c=>c.email],phone:['Téléphone',c=>c.phone],cat:['Catégorie',c=>c.cat],niveau:['Niveau',c=>c.niveau],source:['Source',c=>c.source],avis:['Avis calculé (Sûr / Probable / À vérifier)',c=>c.score>=90?'Sûr':c.score>=70?'Probable':'À vérifier'],avisRaw:['Avis original',c=>c.avis],fnCat:['Fonction · catégorie',c=>c.fn+(['Toutes catégories','Non déterminé'].includes(c.cat)?'':' · '+c.cat)],valider:['Valider (Oui si qualifié)',c=>c.status==='q'?'Oui':'Non'],score:['Score',c=>c.score],srchEmail:['Email trouvé sur internet',c=>c.srchEmail||''],srchSource:['Source de la recherche internet',c=>c.srchSource||''],status:['Statut',c=>STL[c.status]],vide:['(colonne vide)',()=>'']};
 const DEFCOLS=[['Référence','ref'],['Club','club'],['Pays','pays'],['Fonction','fnCat'],['Nom','nom'],['Contact','contact'],['Niveau','niveau'],['Source','source'],['Avis','avisRaw'],['Valider','valider']];
 let xcols=DEFCOLS.map(x=>x.slice());
 function xList(){const im=$('#xImp').value,s=$('input[name=xs]:checked').value,p=$('#xPays').value,k=$('#xCat').value,cl=[...$('#xClubs').selectedOptions].map(o=>o.value);
@@ -871,6 +925,7 @@ document.addEventListener('change',ev=>{const t=ev.target;
  else if(t.name==='xs'||['xImp','xPays','xCat','xClubs','xSep','xQuote'].includes(t.id)){rExport(t.id!=='xPays');}
  else if(t.id.startsWith('cf')){rEst();}
  else if(t.id==='aiScope'){aiStatus();}
+ else if(['wScope','wFn','wMail'].includes(t.id)){wStatus();}
 });
 document.addEventListener('input',ev=>{const t=ev.target;
  if(t.dataset.xh!==undefined){xcols[+t.dataset.xh][0]=t.value;rExport(true);}
@@ -893,9 +948,11 @@ document.addEventListener('click',ev=>{const t=ev.target.closest('button');if(!t
   else{ids.forEach(id=>{const c=byId(id);if(c)setStatus(c,d.bulk,'Validation en masse');});state.sel.clear();render();toast(fr(ids.length)+' contacts mis à jour');}}
  else if(d.reapply){const id=+d.reapply;ask('Réappliquer les règles actuelles à cet import ? Les statuts, validations et fonctions saisis à la main sont conservés.',async()=>{try{setSync('Réapplication des règles…');const r=await api('/api/imports/'+id+'/reapply',{});await load();render();toast(fr(r.updated)+' contacts recalculés');}catch(e){setSync('Échec : '+e.message,true);}});}
  else if(t.id==='aiGo'){aiRun();}
+ else if(t.id==='wGo'){wRun();}
+ else if(t.id==='wPause'){wStop=true;$('#wPause').disabled=true;$('#wTxt').innerHTML+=' · pause demandée, fin des clubs en cours…';}
  else if(t.id==='aiSeeLeft'){Object.assign(flt,{q:'',pays:'',club:'',fn:'',cat:'',mail:'',tel:'',st:'v',min:0});$('#fQ').value='';$('#fMin').value=0;$('#fMinV').textContent='0';['fMail','fTel'].forEach(i=>$('#'+i).value='');$('#fSt').value='v';state.page=1;location.hash='contacts';}
  else if(t.id==='aiPause'){aiStop=true;$('#aiPause').disabled=true;$('#aiTxt').innerHTML+=' · pause demandée, fin des pages en cours…';}
- else if(t.id==='cfSave'){api('/api/settings',{model:$('#cfModel').value,price_in:$('#cfPin').value,price_out:$('#cfPout').value,currency:$('#cfCur').value}).then(()=>{toast('Réglages enregistrés');aiStatus();}).catch(e=>toast('Échec : '+e.message));}
+ else if(t.id==='cfSave'){api('/api/settings',{model:$('#cfModel').value,price_in:$('#cfPin').value,price_out:$('#cfPout').value,price_search:$('#cfPs').value,currency:$('#cfCur').value}).then(()=>{toast('Réglages enregistrés');aiStatus();}).catch(e=>toast('Échec : '+e.message));}
  else if(d.merge){merge(byId(+d.merge));render();toast('Contact existant actualisé, historique conservé');}
  else if(d.keep){const c=byId(+d.keep);c.notDup.push(c.dup);c.hist.push({t:stamp(),f:'Doublon',from:'',to:'distinct confirmé',by:'Manuel'});dedupe();render();}
  else if(d.rejdup){const c=byId(+d.rejdup);setStatus(c,'r','Doublon rejeté');c.notDup.push(c.dup);dedupe();render();}
