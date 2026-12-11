@@ -77,7 +77,6 @@ export async function POST(request) {
   for (const id of imps) {
     const { data: tt } = await supabase.rpc('ai_totals', { p_import: id });
     if (tt) await supabase.from('imports').update({ ai_cost: Number(tt.page?.cost || 0) + Number(tt.web?.cost || 0) }).eq('id', id);
-    await supabase.from('imports').update({ ai_cost: sum }).eq('id', id);
   }
   return Response.json({ ok: true, ...totals, remainingPages: Math.max(0, pending.groups.length - batch.length), remainingContacts: Math.max(0, pending.contacts.length - totals.contacts), model: cfg.model });
 }
