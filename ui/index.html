@@ -571,7 +571,7 @@ function persist(){
  const sigs=dirty.map(c=>[c.id,sig(c)]);
  const payload=dirty.map(c=>{const o={id:c.id};SIGF.forEach(k=>o[k]=c[k]??null);return o;});
  setSync('Enregistrement de '+fr(dirty.length)+' contact'+(dirty.length>1?'s':'')+'…');
- saveChain=saveChain.then(async()=>{for(let s=0;s<Math.max(payload.length,1);s+=2000){await api('/api/contacts/save',{contacts:payload.slice(s,s+2000),history:s?[]:hist});}
+ saveChain=saveChain.then(async()=>{for(let s=0;s<Math.max(payload.length,1);s+=500){await api('/api/contacts/save',{contacts:payload.slice(s,s+500),history:s?[]:hist});if(payload.length>500)setSync('Enregistrement : '+fr(Math.min(s+500,payload.length))+' / '+fr(payload.length)+' contacts…');}
   sigs.forEach(([id,g])=>savedSig.set(id,g));setSync('Base synchronisée · '+ldate(new Date()).slice(11));})
   .catch(e=>setSync("Échec de l'enregistrement : "+e.message,true));
 }

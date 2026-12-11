@@ -1,7 +1,7 @@
 import rules from '@/lib/rules';
 import { requireUser } from '@/lib/supabase/server';
 import { toDb } from '@/lib/mapping';
-import { getAiSettings, searchPool, searchCandidates, groupByClub } from '@/lib/ai-data';
+import { getAiSettings, searchPool, searchCandidates, groupByClub, fullContacts } from '@/lib/ai-data';
 import { searchClub, verify } from '@/lib/web';
 
 export const maxDuration = 300;
@@ -21,7 +21,12 @@ export async function POST(request) {
   let cands;
   try { cands = searchCandidates(await searchPool(supabase, imp), modes); } catch (e) { return Response.json({ error: e.message }, { status: 500 }); }
   const groups = groupByClub(cands);
-  const batch = groups.slice(0, maxGroups);
+  let batch;
+  try {
+    const light = groups.slice(0, maxGroups);
+    const full = new Map((await fullContacts(supabase, light.flat().map((c) => c.id))).map((c) => [c.id, c]));
+    batch = light.map((g) => g.map((c) => full.get(c.id)).filter(Boolean)).filter((g) => g.length);
+  } catch (e) { return Response.json({ error: e.message }, { status: 500 }); }
   const pageCache = new Map();
   const tot = { groups: 0, contacts: 0, updated: 0, emails: 0, input: 0, output: 0, searches: 0, cost: 0, errors: 0 };
 

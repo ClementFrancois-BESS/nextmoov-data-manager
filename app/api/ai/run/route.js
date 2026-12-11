@@ -1,7 +1,7 @@
 import rules from '@/lib/rules';
 import { requireUser } from '@/lib/supabase/server';
 import { toDb } from '@/lib/mapping';
-import { pendingContacts, getAiSettings } from '@/lib/ai-data';
+import { pendingContacts, getAiSettings, fullContacts } from '@/lib/ai-data';
 import { fetchPageText, snippetsFor, askClaude, checkCitation } from '@/lib/ai';
 
 export const maxDuration = 300;
@@ -19,7 +19,12 @@ export async function POST(request) {
 
   let pending;
   try { pending = await pendingContacts(supabase, importId); } catch (e) { return Response.json({ error: e.message }, { status: 500 }); }
-  const batch = pending.groups.slice(0, maxPages);
+  const light = pending.groups.slice(0, maxPages);
+  let batch;
+  try {
+    const full = new Map((await fullContacts(supabase, light.flatMap(([, g]) => g.map((c) => c.id)))).map((c) => [c.id, c]));
+    batch = light.map(([url, g]) => [url, g.map((c) => full.get(c.id)).filter(Boolean)]).filter(([, g]) => g.length);
+  } catch (e) { return Response.json({ error: e.message }, { status: 500 }); }
   const totals = { pages: 0, contacts: 0, updated: 0, input: 0, output: 0, cost: 0, errors: 0 };
 
   async function handle([url, group]) {

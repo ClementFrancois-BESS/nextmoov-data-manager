@@ -13,11 +13,13 @@ export async function GET() {
   if (e1) return Response.json({ error: e1.message }, { status: 500 });
   const contacts = [];
   const PAGE = 1000;
-  for (let from = 0; ; from += PAGE) {
-    const { data, error } = await supabase.from('contacts').select(SELECT_LIST).order('id').range(from, from + PAGE - 1);
+  let last = 0;
+  for (;;) {
+    const { data, error } = await supabase.from('contacts').select(SELECT_LIST).gt('id', last).order('id').limit(PAGE);
     if (error) return Response.json({ error: error.message }, { status: 500 });
     contacts.push(...data.map(fromDb));
     if (data.length < PAGE) break;
+    last = data[data.length - 1].id;
   }
   return Response.json({ imports, contacts });
 }
