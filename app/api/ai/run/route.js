@@ -75,8 +75,8 @@ export async function POST(request) {
   // Coût cumulé par import.
   const imps = [...new Set(batch.flatMap(([, g]) => g.map((c) => c.imp)))].filter(Boolean);
   for (const id of imps) {
-    const { data } = await supabase.from('ai_runs').select('cost').eq('import_id', id);
-    const sum = (data || []).reduce((a, r) => a + Number(r.cost || 0), 0);
+    const { data: tt } = await supabase.rpc('ai_totals', { p_import: id });
+    if (tt) await supabase.from('imports').update({ ai_cost: Number(tt.page?.cost || 0) + Number(tt.web?.cost || 0) }).eq('id', id);
     await supabase.from('imports').update({ ai_cost: sum }).eq('id', id);
   }
   return Response.json({ ok: true, ...totals, remainingPages: Math.max(0, pending.groups.length - batch.length), remainingContacts: Math.max(0, pending.contacts.length - totals.contacts), model: cfg.model });

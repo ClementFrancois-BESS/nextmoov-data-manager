@@ -77,8 +77,8 @@ export async function POST(request) {
   for (let s = 0; s < batch.length; s += 4) await Promise.all(batch.slice(s, s + 4).map(handle));
   const imps = [...new Set(batch.map((g) => g[0].imp))].filter(Boolean);
   for (const id of imps) {
-    const { data } = await supabase.from('ai_runs').select('cost').eq('import_id', id);
-    await supabase.from('imports').update({ ai_cost: (data || []).reduce((a, r) => a + Number(r.cost || 0), 0) }).eq('id', id);
+    const { data: tt } = await supabase.rpc('ai_totals', { p_import: id });
+    if (tt) await supabase.from('imports').update({ ai_cost: Number(tt.page?.cost || 0) + Number(tt.web?.cost || 0) }).eq('id', id);
   }
   // Si tout le lot a échoué (erreur d'API), on arrête la boucle de l'interface plutôt que de recommencer sans fin.
   const stalled = tot.groups > 0 && tot.errors === tot.groups;
